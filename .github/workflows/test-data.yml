@@ -36,7 +36,7 @@ jobs:
           path: .git/reached
           key: reached-${{ github.sha }}
           restore-keys: reached-
-      - run: uv run --extra map --extra ddl --group dev python tests/reached.py record
+      - run: uv run --extra map --extra ddl --group dev --with-requirements tests/reached-requirements.txt python tests/reached.py record
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .git/reached

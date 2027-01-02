@@ -21,7 +21,7 @@
 
 `tests/ready_for_pr.py` and the PR checks run the union of two choices: the name rule (`tests_for`, every changed file) and the tests that testmon saw reach the changed Python. The second only adds.
 
-- The data is made by CI on each push to `release/**` (`.github/workflows/test-data.yml`), which PR checks only read. On a machine of your own, make it with `uv run --extra map --extra ddl python tests/reached.py record` in a clean checkout. It is never committed.
+- The data is made by CI on each push to `release/**` (`.github/workflows/test-data.yml`), which PR checks only read. On a machine of your own, make it with `uv run --extra map --extra ddl --with-requirements tests/reached-requirements.txt python tests/reached.py record` in a clean checkout. It is never committed. For `ready_for_pr.py` to use it, add the same `--with-requirements tests/reached-requirements.txt`. The packages stay out of `uv.lock`, which ships in the release.
 - The data is used when its commit is an ancestor of the base, at most 100 commits behind, with the same Python minor version, testmon version and `uv.lock`. Otherwise the output says why and the name rule alone chooses.
 - A test file with `setUpClass` or `setUpModule` runs whole, and so does a file with more than half of its tests, or more than 150, picked.
 - testmon does not see a child process that gets a clean environment or `python -S`, or code run from a copy of the repository in another folder. Values read at import time and files that are not Python are left to the name rule. Before a release the whole suite still runs.

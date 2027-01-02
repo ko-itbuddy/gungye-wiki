@@ -42,7 +42,7 @@ runs:
         PART: ${{ inputs.part }}
         SINCE: ${{ inputs.since }}
         PICKS: ${{ inputs.picks }}
-      run: uv run --extra map --extra ddl --group dev python tests/verify.py --part "$PART" --since "$SINCE" --picks "$PICKS"
+      run: uv run --extra map --extra ddl --group dev --with-requirements tests/reached-requirements.txt python tests/verify.py --part "$PART" --since "$SINCE" --picks "$PICKS"
     - name: Lint domain packs
       if: inputs.checks == 'true'
       shell: bash

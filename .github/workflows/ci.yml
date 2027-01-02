@@ -65,7 +65,7 @@ jobs:
       - name: Which tests the change reaches
         run: |
           echo '{}' > "$RUNNER_TEMP/picks.json"
-          uv run --extra map --extra ddl --group dev python tests/reached.py pick --since HEAD^1 --out "$RUNNER_TEMP/picks.json"
+          uv run --extra map --extra ddl --group dev --with-requirements tests/reached-requirements.txt python tests/reached.py pick --since HEAD^1 --out "$RUNNER_TEMP/picks.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: picks

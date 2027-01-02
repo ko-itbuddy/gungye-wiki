@@ -57,7 +57,8 @@ def _pytest(code: Path, data_file: Path, env: dict[str, str], *options: str, cap
 def _about(root: Path, commit: str) -> dict[str, str]:
     """What has to be the same for data to serve another commit."""
     return {"python": "{}.{}".format(*sys.version_info[:2]), "testmon": importlib.metadata.version("pytest-testmon"),
-            "packages": _git(root, "rev-parse", "--verify", f"{commit}:uv.lock").stdout.strip()}
+            "packages": " ".join(_git(root, "rev-parse", "--verify", f"{commit}:{name}").stdout.strip()
+                                 for name in ("uv.lock", "tests/reached-requirements.txt"))}
 
 
 def _unfit(root: Path, data: Path, base: str) -> str:
@@ -65,7 +66,7 @@ def _unfit(root: Path, data: Path, base: str) -> str:
     if not (data / DATA).is_file() or not (data / ABOUT).is_file():
         return f"no stored data in {data}"
     if importlib.util.find_spec("testmon") is None or importlib.util.find_spec("pytest") is None:
-        return "pytest-testmon is not installed; it is of the group dev"
+        return "pytest-testmon is not installed; add --with-requirements tests/reached-requirements.txt after uv run"
     try:
         about = json.loads((data / ABOUT).read_text(encoding="utf-8"))
         with closing(sqlite3.connect(f"{(data / DATA).resolve().as_uri()}?mode=ro", uri=True)) as base_of_data:

@@ -1,0 +1,12 @@
+# What tests/reached.py needs beside the project, pinned. These are not in uv.lock: that file is part of the release
+# archive, and only tests need these. Use: uv run --with-requirements tests/reached-requirements.txt ...
+pytest-testmon==2.4.2
+pytest-xdist==3.9.0
+pytest==9.2.0
+coverage==7.18.1
+execnet==2.1.2
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+pygments==2.21.1
+colorama==0.4.6; sys_platform == "win32"

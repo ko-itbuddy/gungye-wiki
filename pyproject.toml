@@ -47,8 +47,6 @@ ddl = ["sqlglot==30.41.0"]
 [dependency-groups]
 dev = [
     "mypy==2.5.0",
-    "pytest-testmon==2.4.2",
-    "pytest-xdist==3.9.0",
 ]
 
 # The counts of tests/mypy_errors.json hold for one platform, so it is named: every system counts the same.
