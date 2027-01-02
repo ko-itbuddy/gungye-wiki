@@ -304,6 +304,11 @@ class LivingDatabase:
         with closing(self._open()) as conn:
             clean_up(conn, self.path.parent)
 
+    def is_clean(self) -> bool:
+        """Whether no old page and no side file holds what was taken out."""
+        with closing(self._open()) as conn:
+            return not _not_clean(conn)
+
     def take(self, rows: Rows, fingerprint: str, uids: Mapping[Any, int], dates: RowTimes | None, anew: bool = False) -> Taken:
         """The rows stand in the open transaction and keep every rule, or RowsRefused and the state before. An error in the block of
         the transaction takes them back."""

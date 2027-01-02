@@ -37,7 +37,7 @@ from gungye_wiki.domain.pack_schema import ChunkerRule, Pack
 from gungye_wiki.domain.passages import document_of
 from gungye_wiki.domain.personal_data import Settings, find_personal, piece_texts
 from gungye_wiki.domain.pieces import Piece, number_repeats, rule_of, without_sensitive
-from gungye_wiki.domain.redaction import find_values, is_code_path
+from gungye_wiki.domain.redaction import Refusal, column_values, describe, find_values, is_code_path
 from gungye_wiki.ports.protocols import DumpCodec, EvidenceAdapter, KnowledgeStore, SourceContents, VersionControl, WorkspaceFS
 from gungye_wiki.ports.rows import Look, Row, TextKeeper, Tried
 
@@ -237,6 +237,30 @@ def _has_personal(row: Row, text: str, personal: Settings) -> bool:
     if _of_code(row) or _of_document(row) in personal.allowed:
         return False
     return any(find_personal(part, personal.patterns) for part in piece_texts(text, _place(row)))
+
+
+@dataclass(frozen=True)
+class Emptying:
+    """What `empty_texts` found and did."""
+
+    unknown: tuple[str, ...] = ()
+    held: tuple[Refusal, ...] = ()  # where each passage stands that still has a text, never the text
+    clean: bool = True
+
+
+def empty_texts(codec: DumpCodec, keeper: TextKeeper, dump_dir: str, ids: Sequence[str], *, apply: bool) -> Emptying:
+    """Takes the stored text of these passages out, for a person who has named them. Nothing at all when one of them is not there."""
+    with codec.look(dump_dir) as look:
+        passages = {str(row["chunk_id"]): row for row in look.everything().table("chunk")}
+    if unknown := tuple(one for one in ids if one not in passages):
+        return Emptying(unknown)
+    held = tuple(_where(passages[one]) for one in dict.fromkeys(ids) if passages[one]["text"] is not None)
+    return Emptying(held=held, clean=keeper.empty_texts(dump_dir, ids) if apply else True)
+
+
+def _where(row: Row) -> Refusal:
+    _, kind, line = (column_values(row, "text", "chunk") or [("", "no value found by the rules", 1)])[0]
+    return describe(Rows(), "chunk", row, line, kind)
 
 
 def personal_rules(fs: WorkspaceFS, kb_dir: str) -> Settings:

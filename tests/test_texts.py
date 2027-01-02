@@ -108,6 +108,19 @@ class TextsTest(unittest.TestCase):
         self.assertEqual(self.codec.keep_texts(str(self.files), KNOWN), 4)
         self.assertEqual(self.missing(), [])
 
+    def test_a_passage_can_be_emptied_and_says_none_again(self) -> None:
+        self.codec.keep_texts(str(self.files), KNOWN)
+        self.assertTrue(self.codec.empty_texts(str(self.files), ["p1", "nobody"]))
+        self.assertEqual(self.missing(), ["p1"])
+
+    def test_a_refused_passage_can_be_emptied(self) -> None:
+        rows = without_texts(self.rows)
+        rows.upsert("chunk", {**rows.table("chunk")[0], "source": "nowhere"})
+        self.hold(rows, keep_refused=True)
+        self.codec.keep_texts(str(self.files), KNOWN)
+        self.assertTrue(self.codec.empty_texts(str(self.files), sorted(KNOWN)))
+        self.assertEqual(self.missing(), sorted(KNOWN))
+
     def test_what_was_tried_is_said_until_nothing_is_missing(self) -> None:
         self.codec.keep_texts(str(self.files), {}, [TRIED])
         self.assertEqual(self.tried(), [TRIED])
