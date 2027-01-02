@@ -66,7 +66,7 @@ def _set_bytecode_cache() -> None:
     sys.pycache_prefix = os.path.join(cache, "pycache")
 
 
-if __name__ == "__main__" and os.name == "nt":
+if __name__ == "__main__":
     # Before anything looks at the command. The installed file's mark stays for the start below, as it was.
     _mark, _rest = _from_launcher(sys.argv[1:])
     if _mark:
