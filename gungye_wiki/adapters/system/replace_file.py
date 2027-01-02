@@ -11,8 +11,9 @@ from pathlib import Path
 
 from gungye_wiki.adapters.system.open_files import can_rename_open_file
 
-# Where a file that a reader holds open cannot be replaced: a reader is gone within a few milliseconds, these add up to 0.31 s.
-_PAUSES = (0.01, 0.02, 0.04, 0.08, 0.16)
+# Where a file that a reader holds open cannot be replaced: a reader is gone within a few milliseconds, but the next one may be there
+# already, so many short pauses come first. Together 0.31 s.
+_PAUSES = (*(0.001,) * 20, 0.01, 0.02, 0.04, 0.08, 0.14)
 
 
 def mode_of(path: Path) -> int:

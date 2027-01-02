@@ -178,10 +178,11 @@ class ReplaceFileTest(unittest.TestCase):
         self.assertEqual(self.names(), ["kept.txt"])
 
     def test_a_replace_refused_for_a_moment_is_tried_again_where_an_open_file_cannot_be_replaced(self) -> None:
-        """Windows refuses while a reader holds the file open: tried again a few times, then the error."""
+        """Windows refuses while a reader holds the file open: tried again, many short times first (readers that come one after another refuse
+        most attempts), then the error."""
         module = "gungye_wiki.adapters.system.replace_file"
         real = os.replace
-        for open_files_can_be_renamed, refusals, asked, ends in ((False, 2, 3, "new"), (False, 99, 6, "old"), (True, 2, 1, "old")):
+        for open_files_can_be_renamed, refusals, asked, ends in ((False, 20, 21, "new"), (False, 99, 26, "old"), (True, 2, 1, "old")):
             with self.subTest(renamed=open_files_can_be_renamed, refusals=refusals):
                 self.target.write_text("old", encoding="utf-8")
                 calls: list[None] = []
@@ -193,13 +194,14 @@ class ReplaceFileTest(unittest.TestCase):
                     real(source, target)
 
                 with mock.patch(f"{module}.can_rename_open_file", return_value=open_files_can_be_renamed), \
-                        mock.patch(f"{module}.os.replace", refuse), mock.patch(f"{module}.time.sleep"):
+                        mock.patch(f"{module}.os.replace", refuse), mock.patch(f"{module}.time.sleep") as sleep:
                     if ends == "new":
                         self.put("new")
                     else:
                         with self.assertRaises(PermissionError):
                             self.put("new")
                 self.assertEqual((len(calls), self.target.read_text(encoding="utf-8"), self.names()), (asked, ends, ["kept.txt"]))
+                self.assertLess(sum(call.args[0] for call in sleep.call_args_list), 0.32)  # what is asked for, not what the clock says
 
     def test_no_longer_wanted_is_not_put_there(self) -> None:
         self.target.write_text("old", encoding="utf-8")
