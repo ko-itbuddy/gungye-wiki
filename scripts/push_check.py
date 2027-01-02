@@ -190,8 +190,8 @@ def already_public(kb_dir: Path) -> str:
         if read_identity(kb_dir).visibility == PUBLIC or switched_off(hook.repository, hook.kbs, AnswersOfThisUser()):
             return ""
         found = public_addresses(hook, AnonymousQuestion(), windows_paths())
-    except _PROBLEMS:
-        return ""
+    except _PROBLEMS as exc:
+        return f"WARN push check: could not check whether this repository is public: {mask_values(str(exc))}"
     if not found:
         return ""
     return as_commands_for(ROOT, (

@@ -28,6 +28,7 @@ files = [
     "test_open_ai",
     "test_self_plugins",
     "test_self_uninstall",
+    "test_failed_reads",
     "test_own_settings",
     "test_packaging",
     "test_packaging_manifests",

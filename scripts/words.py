@@ -264,8 +264,8 @@ def _jev_scope(ctx: Any) -> tuple[tuple[str, ...], tuple[str, ...], str]:
             for entry in read_list():
                 if Path(entry.path).resolve() == resolved:
                     names.append(entry.name)
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as exc:  # a KB the user shut out may be named only there: send nothing
+            return tuple(dict.fromkeys(names)), tuple(dict.fromkeys(p for p in places if p)), str(exc)
     try:
         with ctx.codec.look(str(ctx.dump_dir)) as unit:
             sources = unit.everything().table("source")

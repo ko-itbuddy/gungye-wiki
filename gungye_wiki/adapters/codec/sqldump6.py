@@ -1263,11 +1263,8 @@ def _active_deleted(
     """
     if not deleted_rows:
         return {}, frozenset()
-    try:
-        moves = deleted._moves(kb_dir, deleted_rows) if kb_dir is not None else []
-        dels = Deletions(deleted_rows, moves)
-    except (ValueError, KeyError, TypeError, AttributeError, IndexError):
-        return {}, frozenset()
+    moves = deleted._moves(kb_dir, deleted_rows) if kb_dir is not None else []
+    dels = Deletions(deleted_rows, moves)
     active_keys = dels.keys()
     by_uid: dict[tuple[str, str], dict[str, Any]] = {}
     for key in sorted(active_keys):
@@ -2335,7 +2332,11 @@ def parse_files(
         parsed, row_uids_by_table, row_locs_by_table, row_shas_by_table,
         apart=apart, forget=forget, kb_dir=kb_dir, errors=errors, refuse=refuse, sink=sink,
     )
-    active_by_uid, active_keys = _active_deleted(parsed.get("deleted_row", ()), kb_dir)
+    try:
+        active_by_uid, active_keys = _active_deleted(parsed.get("deleted_row", ()), kb_dir)
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
+        refuse(f"which rows are deleted cannot be told ({type(exc).__name__}): repair the id-migration-*.json files or the deleted_row lines")
+        active_by_uid, active_keys = {}, frozenset()
     parent_sets = {t: {u for u in row_uids_by_table.get(t, ()) if u is not None} for t in ("source", "node", "edge", "evidence", "chunk")}
     parent_info = _build_parent_info(parsed, row_uids_by_table, row_locs_by_table)
     detail_locs: dict[tuple[str, str], list[tuple[str, int]]] = {}
