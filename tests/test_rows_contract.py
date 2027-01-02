@@ -47,6 +47,10 @@ class TestRowsInMemory(RowsContract, unittest.TestCase):
     def stored(self, dump_dir: str) -> dict[str, bytes]:
         return {path.name: path.read_bytes() for path in sorted(Path(dump_dir).glob("*.sql"))}
 
+    def as_files_say(self, rows: Rows) -> Rows:
+        """These rows without what the database alone holds."""
+        return rows
+
     def other_process(self) -> str:
         return "from tests.living_codec import WikiCodec\ncodec = WikiCodec()"
 
@@ -58,7 +62,7 @@ class TestRowsInMemory(RowsContract, unittest.TestCase):
             path.write_bytes(path.read_bytes().replace(b"'function'", b"'no-such-type'", 1) if spoil else path.read_bytes())
             files = said_by_files(self.dir)
             with self.subTest(spoil), self.look() as unit:
-                self.assertEqual(unit.everything().to_dict(), files.rows.to_dict())
+                self.assertEqual(self.as_files_say(unit.everything()).to_dict(), files.rows.to_dict())
                 self.assertEqual((unit.mark(), unit.uids(), unit.times()), (files.fingerprint, files.uids, files.times))
                 self.assertEqual((unit.notes(), unit.format_errors()), (files.notes, files.format_errors))
                 self.assertEqual((unit.deletions().lines(), bool(unit.refused())), (files.deletions.lines(), bool(spoil)))

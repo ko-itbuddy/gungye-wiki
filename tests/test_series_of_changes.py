@@ -1,12 +1,14 @@
-"""Series of changes by chance, over the living database and over one that is made anew from the files:
-after each the same bytes, or the same refusal, and the rows that the files say.
+"""The contract of the rows over the living database, and series of changes by chance over it and over one that is made anew
+from the files: after each the same bytes, or the same refusal, and the rows that the files say.
 The seeds are fixed. All names are invented."""
 
 from __future__ import annotations
 
 import random
+import sqlite3
 import sys
 import unittest
+from contextlib import closing
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -17,6 +19,7 @@ if str(ROOT) not in sys.path:
 
 import tests  # noqa: E402, F401 - settings of its own
 from gungye_wiki.adapters.clock import FixedClock  # noqa: E402
+from gungye_wiki.domain.model import Rows  # noqa: E402
 from gungye_wiki.ports.rows import Why  # noqa: E402
 from tests.living_codec import LivingCodec, WikiCodec, said_by_files, without_texts  # noqa: E402
 from tests.rows_contract import A, B, CLOCK, D, chunk, concept, edge, evidence, node, review  # noqa: E402
@@ -86,6 +89,9 @@ class SeriesOfChangesTest(TestRowsInMemory):
     def codec(self) -> Any:
         return LivingCodec()
 
+    def as_files_say(self, rows: Rows) -> Rows:
+        return without_texts(rows)
+
     def result(self, codec: Any, folder: str, steps: list[tuple[Any, ...]]) -> str:
         why: dict[str, Any] = {}
         try:
@@ -107,6 +113,20 @@ class SeriesOfChangesTest(TestRowsInMemory):
                 files = said_by_files(self.dir)
                 self.assertEqual((without_texts(unit.everything()).to_dict(), unit.uids(), unit.times()), (files.rows.to_dict(), files.uids, files.times), steps)
 
+    def test_a_switch_of_the_passage_setting_is_kept_without_a_new_row(self) -> None:
+        for before, after in ((True, False), (False, True), (True, True), (False, False)):
+            with self.subTest(before=before, after=after):
+                folder = self.empty_kb()
+                settings = Path(folder).parent / "kb.toml"
+                text = settings.read_text(encoding="utf-8")
+                for stored in (before, after):
+                    settings.write_text(text + ("" if stored else "\n[dumps]\nstore_doc_passages = false\n"), encoding="utf-8")
+                    with self.codec().change(folder) as unit:
+                        unit.keep()
+                with closing(sqlite3.connect(self.codec().way(folder).database.path)) as conn:
+                    kept = conn.execute("SELECT value FROM build_info WHERE key = 'dump_policy'").fetchall()
+                self.assertEqual(kept, [(f"none:{after}",)])
+
     def test_series_1(self) -> None:
         self.series(1)
 
@@ -118,11 +138,6 @@ class SeriesOfChangesTest(TestRowsInMemory):
 
     def test_series_8(self) -> None:
         self.series(8)
-
-
-def load_tests(loader: unittest.TestLoader, *_: Any) -> unittest.TestSuite:
-    """The contract itself runs elsewhere."""
-    return unittest.TestSuite(SeriesOfChangesTest(f"test_series_{seed}") for seed in (1, 4, 5, 8))
 
 
 if __name__ == "__main__":
