@@ -108,6 +108,12 @@ class TextKeeper(Protocol):
         ...
 
 
+    def empty_texts(self, dump_dir: str, ids: Collection[str]) -> bool:
+        """The passages of these ids have no text afterwards, and no file is written. False: a database of this computer may still hold
+        one, and the same call again finishes the work."""
+        ...
+
+
 class Change(Look, Protocol):
     """One unit of work. `put`, `take` and `become` collect; what is read sees them. Only `keep` writes."""
 

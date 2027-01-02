@@ -22,6 +22,8 @@ stop_if_too_old("delete", packages=True)  # before an import that such a Python 
 from gungye_wiki.application.build_uc import build_kb  # noqa: E402
 from gungye_wiki.adapters.cache.left_text import day_and_size, older_copies  # noqa: E402
 from gungye_wiki.application.removal_uc import Removal, delete_rows, list_deletions, purge_rows  # noqa: E402
+from gungye_wiki.application.texts_uc import empty_texts  # noqa: E402
+from gungye_wiki.ports.protocols import codec_text_keeper  # noqa: E402
 from gungye_wiki.domain.redaction import mask_values  # noqa: E402
 from gungye_wiki.domain.row_time import shown  # noqa: E402
 from gungye_wiki.domain.told import one_line, told  # noqa: E402
@@ -43,7 +45,37 @@ OUT_OF_REACH = (
 )
 
 
-def forget_copies(ctx: KBContext, built: bool) -> int:
+def empty(ctx: KBContext, ids: list[str], apply: bool) -> int:
+    """Says places and ids, never a text."""
+    if (keeper := codec_text_keeper(ctx.codec)) is None:
+        print("FAIL delete this KB keeps no database of its rows", file=sys.stderr)
+        return 1
+    done = empty_texts(ctx.codec, keeper, str(ctx.dump_dir), ids, apply=apply)
+    if done.unknown:
+        print(mask_values(f"FAIL delete no passage has this id: {', '.join(done.unknown)}. Nothing was changed"), file=sys.stderr)
+        return 1
+    for one in done.held:
+        print(mask_values(f"{'emptied' if apply else 'would empty'} {one.source}:{one.where} ({one.kind}) item={one.item}"))
+    if not done.held:
+        print("no text stands in these passages")
+    if ctx.codec.dump_format in ("sqldump-1", "sqldump-2", "sqldump-3", "sqldump-4"):
+        print("The files of this KB hold the texts of passages, and so does the history of git: this command changes neither, and a "
+              "database built anew from these files holds the texts again. Move the KB first with `uv run scripts/migrate.py --format` "
+              "(it changes the files, not the history), then run this command")
+    if not apply:
+        print("ok delete preview: nothing was written; the same command with --apply does it")
+        return 0
+    built = build_kb(ctx.codec, ctx.store, ctx.clock, str(ctx.dump_dir), ctx.pack, personal=ctx.cfg.personal).ok
+    code = forget_copies(ctx, built, "cleared on this computer: the database of the rows, the search database, the kept answers and the kept excerpts") \
+        if done.clean else 1
+    if not done.clean:
+        print("FAIL delete the text may still be in the files of this computer: another program reads a database of this KB, or it "
+              "cannot be written. End it and run the same command again", file=sys.stderr)
+    _name_backups(ctx)
+    return code
+
+
+def forget_copies(ctx: KBContext, built: bool, cleared: str = "cleared on this computer: the dumps, the search database, the kept answers and the kept excerpts") -> int:
     """Clears what this computer keeps of the KB beside its dumps; the store was built anew just before."""
     left = [f"{what} in the cache folder of this user" for what in clear_copies(ctx, always=True, former=True)[1]]
     if not built:
@@ -51,7 +83,7 @@ def forget_copies(ctx: KBContext, built: bool) -> int:
     if left:
         print(f"FAIL delete the text may still be in {' and '.join(left)}", file=sys.stderr)
         return 1
-    print("cleared on this computer: the dumps, the search database, the kept answers and the kept excerpts")
+    print(cleared)
     return 0
 
 
@@ -122,12 +154,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--reinstates", action="append", metavar="ID", help="A decision that is in force again by this, or `none`; the preview names them")
     parser.add_argument("--purge", action="store_true", help="Take the text that deletions hold out of the KB for good")
+    parser.add_argument("--empty-text", action="store_true", help="Take the stored text of passages (chunk ids) out of the databases of this computer")
     parser.add_argument("--apply", action="store_true", help="Do it; without this only a preview")
     parser.add_argument("--list", action="store_true", help="Show what is deleted, when, by whom and why")
     parser.add_argument("--limit", type=int, default=20, metavar="N", help="With --list: at most N deletions (20)")
     add_kb_option(parser)
     args = parser.parse_args(argv)
-    if args.list and (args.row_key or args.reason or args.reinstates or args.purge or args.apply):
+    if args.list and (args.row_key or args.reason or args.reinstates or args.purge or args.apply or args.empty_text):
         parser.error("--list takes only --limit and --kb")
     if args.limit < 1:
         parser.error("--limit is at least 1")
@@ -135,11 +168,15 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("name the rows to delete, or --list")
     if args.purge and (args.reason or args.reinstates):
         parser.error("--purge takes neither --reason nor --reinstates")
+    if args.empty_text and (args.reason or args.reinstates or args.purge):
+        parser.error("--empty-text takes only chunk ids, --apply and --kb")
 
     try:
         ctx = load_kb_context(args.kb, sources="skip")
         if args.list:
             return show_list(ctx, args.limit)
+        if args.empty_text:
+            return empty(ctx, args.row_key, args.apply)
         writes = ("delete.py", argv)
         if (keys := named_rows(ctx, args.row_key, writes)) is None:
             return 2

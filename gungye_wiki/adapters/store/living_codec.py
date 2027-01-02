@@ -137,6 +137,23 @@ class LivingCodec:
                         raise
         raise NotLiving("no place for the texts")
 
+    def empty_texts(self, dump_dir: str, ids: Collection[str]) -> bool:
+        from gungye_wiki.adapters.store.texts import empty
+
+        if units.is_changing(dump_dir):
+            raise RuntimeError("a change of this knowledge base is open: end it before texts are taken out")
+        places = self._first.databases()
+        clean = True
+        with self._files.reading(dump_dir):
+            for database in (one for one in places if one.path.is_file()):  # a text can stand in each of them
+                try:
+                    clean = empty(self.way(database, dump_dir), ids) and clean
+                except NotLiving:
+                    continue
+                except sqlite3.Error:
+                    clean = False
+        return clean
+
     def state(self, dump_dir: str) -> DumpState:
         with self._living(dump_dir) as unit:
             return unit.state()

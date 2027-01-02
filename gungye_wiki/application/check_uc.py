@@ -41,7 +41,7 @@ from gungye_wiki.domain.links import without_links
 from gungye_wiki.domain.model import Anchor, Drift, DriftStatus, Locator, Rows, Source, StoreUnreadableError
 from gungye_wiki.domain.pack_schema import Pack
 from gungye_wiki.domain.personal_data import Settings, document_of, piece_texts, values_by_kind
-from gungye_wiki.domain.redaction import can_be_masked, find_values, is_code_path, stored_values
+from gungye_wiki.domain.redaction import can_be_masked, column_values, find_values, is_code_path, stored_values
 from gungye_wiki.domain.node_id import pending_old_ids
 from gungye_wiki.domain.not_seen import INSTEAD, closed_place
 from gungye_wiki.domain.refuted import without_refuted
@@ -360,6 +360,10 @@ def _stored_values(fs: WorkspaceFS, kb_dir: str, rows: Rows, in_deletions: list[
         more = f"; +{len(places) - 20} more" if len(places) > 20 else ""
         if can_be_masked(rows, in_deletions):
             more += f". To write rows without the value run{in_powershell(kb_dir)}: uv run scripts/update.py --kb {quoted(kb_dir)}"
+        if passages := [str(row["chunk_id"]) for row in rows.table("chunk") if column_values(row, "text", "chunk")]:
+            ids = " ".join(quoted(one) for one in passages)
+            more += (f". The stored text of a passage stays until a person empties it (shows first, --apply does it){in_powershell(kb_dir)}: "
+                     f"uv run scripts/delete.py --empty-text {ids} --kb {quoted(kb_dir)}")
         return CheckResult("C14_stored_values", False, "; ".join(places[:20]) + more)
     return CheckResult("C14_stored_values", bool(total), str(total) if total else "empty input")
 

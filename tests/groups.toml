@@ -191,6 +191,7 @@ files = [
     "test_date_options",
     "test_dates_from_the_store",
     "test_deletion",
+    "test_empty_text",
     "test_former_names",
     "test_git_moves_the_rows",
     "test_integrity",
