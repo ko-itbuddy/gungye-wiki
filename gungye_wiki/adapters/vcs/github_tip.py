@@ -7,13 +7,13 @@ timeouts, or any network error so callers fall back to `git ls-remote`.
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import urllib.parse
 from collections.abc import Sequence
 from pathlib import Path
 from gungye_wiki.adapters.cache._paths import default_cache_dir
 from gungye_wiki.adapters.system.on_path import on_path
+from gungye_wiki.adapters.system.replace_file import replace_file
 from gungye_wiki.domain.signs import is_commit
 
 _TIMEOUT_SECONDS = 3.0
@@ -63,9 +63,7 @@ def _load_cache(cache_file: Path) -> dict[str, dict[str, str]]:
 def _save_cache(cache_file: Path, data: dict[str, dict[str, str]]) -> None:
     try:
         cache_file.parent.mkdir(parents=True, exist_ok=True)
-        tmp = cache_file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False, sort_keys=True), encoding="utf-8")
-        os.replace(tmp, cache_file)
+        replace_file(cache_file, json.dumps(data, ensure_ascii=False, sort_keys=True), mode=None, follow_link=False, newline=None)
     except OSError:
         pass
 

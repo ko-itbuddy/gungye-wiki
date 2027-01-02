@@ -22,3 +22,4 @@
 - [ ] 이 PR의 대상 브랜치(base)가 이슈의 마일스톤과 같은 `release/X.Y.Z`입니다 / the base is the `release/X.Y.Z` of the issue's milestone
 - [ ] 모든 커밋에 `Signed-off-by`가 있습니다 (`git commit -s`)
 - [ ] 회사 데이터, 내부 주소, 비밀번호, 토큰이 들어 있지 않습니다
+- [ ] 코드를 새로 쓰기 전에 공용 모듈과 라이브러리를 찾아봤습니다 (무엇을, 쓰지 않았다면 왜: ) / looked for a shared module and a library first (which; if not used, why not: )

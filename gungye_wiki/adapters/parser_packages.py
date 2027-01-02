@@ -21,6 +21,7 @@ from gungye_wiki.adapters.cache._paths import default_cache_dir
 from gungye_wiki.adapters.program import kind_of, starter
 from gungye_wiki.adapters.system.home_place import data_setting, usual_data_folder
 from gungye_wiki.adapters.system.on_path import python_of
+from gungye_wiki.adapters.system.replace_file import replace_file
 
 EXTRAS = ("map", "ddl")
 PLAIN = ("markdown_it", "peewee", "pydantic", "imagesize", "yaml")  # what reads Markdown and YAML, writes rows into SQLite, checks them and sizes pictures
@@ -246,9 +247,7 @@ def _note_lock(root: Path, place: Path) -> None:
     lock, mark = (root / "uv.lock").read_bytes(), place / "complete"
     if mark.is_file() and mark.read_bytes() == lock:
         return
-    new = place / f".complete.{os.getpid()}"  # in one step: a start at this moment reads a whole file
-    new.write_bytes(lock)
-    new.replace(mark)
+    replace_file(mark, lock, mode=None, follow_link=False, prefix=".complete.")  # in one step: a start now reads a whole file
 
 
 def _ready(root: Path, place: Path) -> bool:

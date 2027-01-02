@@ -16,8 +16,8 @@ from typing import Any
 from gungye_wiki.adapters.cache._paths import remove_inside
 from gungye_wiki.adapters.codec.journal import _recover, _replace
 from gungye_wiki.adapters.codec.old_dumps import OldWiki, _tree
-from gungye_wiki.adapters.peers import replace_file
 from gungye_wiki.adapters.state_lock import state_lock
+from gungye_wiki.adapters.system.replace_file import mode_of, replace_file, rewrite_file
 from gungye_wiki.adapters.vcs.git_env import run_git
 from gungye_wiki.adapters.vcs.state_folder import STATE, ignored
 from gungye_wiki.domain.model import DEFAULT_FORMAT, DUMP_FORMATS
@@ -101,7 +101,7 @@ class AroundTheMove:
 
     def _write(self, name: str, held: Mapping[str, Any]) -> None:
         self._notes.mkdir(mode=0o700, parents=True, exist_ok=True)
-        replace_file(self._notes / name, json.dumps(held, ensure_ascii=False) + "\n", 0o600)
+        rewrite_file(self._notes / name, json.dumps(held, ensure_ascii=False) + "\n", 0o600)
 
     def state(self) -> str:
         """A digest of the files that git keeps of this wiki."""
@@ -200,10 +200,7 @@ class AroundTheMove:
         else:
             (self.dumps / _ATTRIBUTES).unlink(missing_ok=True)
         place = (self.kb_dir / "kb.toml").resolve()
-        part = place.with_name("kb.toml.part")
-        part.write_bytes(settings)
-        os.chmod(part, place.stat().st_mode & 0o777)
-        os.replace(part, place)
+        replace_file(place, settings, mode=mode_of(place), follow_link=True)
         if _tree(self.dumps) != wanted or (self.kb_dir / "kb.toml").read_bytes() != settings:
             raise ValueError(f"the files are not those of {backup}; run the same command again")
         with suppress(OSError):

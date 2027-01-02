@@ -10,7 +10,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import tempfile
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,6 +18,7 @@ from gungye_wiki.adapters.program import terminal_line
 from gungye_wiki.adapters.system.home_place import settings_folder, user_home
 from gungye_wiki.adapters.system.kind import windows_shells
 from gungye_wiki.adapters.system.owner import belongs_to_me, files_have_owners
+from gungye_wiki.adapters.system.replace_file import replace_file
 from gungye_wiki.domain import shell_words
 from gungye_wiki.domain.shell_words import in_powershell, quoted
 from gungye_wiki.domain.signs import is_hex
@@ -203,10 +203,7 @@ def _without(wanted: Callable[[str], bool]) -> int:
     lines = file.read_bytes().decode("utf-8").splitlines(keepends=True)  # line ends stay as they are
     kept = [x for x in lines if not wanted(x)]
     if len(kept) < len(lines):
-        handle, name = tempfile.mkstemp(dir=file.parent)  # only the user can read or write it
-        with os.fdopen(handle, "w", encoding="utf-8", newline="") as out:
-            out.writelines(kept)
-        os.replace(name, file)
+        replace_file(file, "".join(kept), mode=0o600, follow_link=True, newline="")  # only the user can read or write it
     return len(lines) - len(kept)
 
 

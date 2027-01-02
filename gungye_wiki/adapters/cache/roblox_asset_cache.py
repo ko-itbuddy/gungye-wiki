@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 import stat
-import tempfile
 import zlib
 from collections.abc import Iterator
 from contextlib import suppress
@@ -16,6 +15,7 @@ from gungye_wiki.adapters.cache._paths import link_stops_cache, private_folder
 from gungye_wiki.adapters.system.any_link import is_link
 from gungye_wiki.adapters.system.file_lock import take_lock
 from gungye_wiki.adapters.system.home_place import under_home, user_home
+from gungye_wiki.adapters.system.replace_file import replace_file
 from gungye_wiki.domain.signs import is_hex
 
 _ENTRY_BYTES = 16 * 1024 * 1024
@@ -153,13 +153,4 @@ class RobloxAssetCache:
         return self.clear()[0]
 
     def _write(self, file: Path, payload: bytes) -> None:
-        fresh = None
-        try:
-            handle, fresh = tempfile.mkstemp(dir=self.folder)
-            with os.fdopen(handle, "wb") as stream:
-                stream.write(payload)
-            os.replace(fresh, file)
-            fresh = None
-        finally:
-            if fresh is not None:
-                Path(fresh).unlink(missing_ok=True)
+        replace_file(file, payload, mode=0o600, follow_link=False)

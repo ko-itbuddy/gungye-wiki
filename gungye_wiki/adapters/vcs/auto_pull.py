@@ -9,7 +9,6 @@ temporary detached worktree BEFORE `git merge --ff-only` runs, so `git reset` is
 from __future__ import annotations
 
 import json
-import os
 import tempfile
 import tomllib
 from collections.abc import Callable
@@ -19,6 +18,7 @@ from pathlib import Path
 from gungye_wiki.adapters.moved_mark import MovedAway, refuse_moved
 from gungye_wiki.adapters.state_lock import state_lock
 from gungye_wiki.adapters.questions_file import QUESTIONS_FILE
+from gungye_wiki.adapters.system.replace_file import replace_file
 from gungye_wiki.adapters.vcs.git_env import run_git
 from gungye_wiki.adapters.vcs.trust import make_settings_dir, settings_dir
 from gungye_wiki.domain.signs import is_commit
@@ -67,15 +67,7 @@ def _write_enabled(paths: set[str]) -> None:
     make_settings_dir()
     target = _config_path()
     lines = [f"[[wikis]]\npath = {json.dumps(entry, ensure_ascii=False)}\nenabled = true\n" for entry in sorted(paths)]
-    fd, tmp_name = tempfile.mkstemp(prefix=".auto-pull-", dir=target.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write("\n".join(lines))
-        os.chmod(tmp_name, 0o600)
-        os.replace(tmp_name, target)
-    except BaseException:
-        Path(tmp_name).unlink(missing_ok=True)
-        raise
+    replace_file(target, "\n".join(lines), mode=0o600, follow_link=False, prefix=".auto-pull-")
 
 
 def is_auto_pull_enabled(kb_dir: Path | str) -> bool:

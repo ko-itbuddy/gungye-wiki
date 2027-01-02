@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-import os
 import sqlite3
-import tempfile
 from pathlib import Path
 
 from gungye_wiki.adapters.cache.former_files import clear_former_files
@@ -14,6 +12,7 @@ from gungye_wiki.adapters.cache.passing_folder import remove_left
 from gungye_wiki.adapters.cache.roblox_asset_cache import RobloxAssetCache
 from gungye_wiki.adapters.cache.unity_asset_cache import UnityAssetCache
 from gungye_wiki.adapters.cache.view_cache import FolderViewCache
+from gungye_wiki.adapters.system.replace_file import replace_file
 
 ANSWERS, EXCERPTS, PASSING = "the kept answers", "the kept excerpts", "a temporary folder"
 ASSETS = "the kept asset projections"
@@ -76,10 +75,7 @@ class KeptCopies:
         """A failure only means that the next command clears once more."""
         try:
             self._note.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            handle, fresh = tempfile.mkstemp(prefix="new-", dir=self._note.parent)
-            with os.fdopen(handle, "w", encoding="utf-8") as out:
-                out.write(_digest(state))
-            os.replace(fresh, self._note)
+            replace_file(self._note, _digest(state), mode=0o600, follow_link=False, newline=None, prefix="new-")
         except OSError:
             pass
 

@@ -7,7 +7,7 @@ import tomllib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from gungye_wiki.adapters.peers import replace_file
+from gungye_wiki.adapters.system.replace_file import rewrite_file
 from gungye_wiki.adapters.vcs.inside import refuse_kb_link
 
 
@@ -74,4 +74,4 @@ def write_own_reader(kb_dir: Path, readers: Mapping[str, str]) -> None:
             new = f"{before_part}\n\n{after_part}" if before_part and after_part else (before_part or after_part) + "\n"
     if _read(new) != wanted:
         raise ValueError(f"{path}: [own_reader] is written in a form this command does not change; edit it by hand")
-    replace_file(path, new)
+    rewrite_file(path, new)

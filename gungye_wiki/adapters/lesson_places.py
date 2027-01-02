@@ -9,7 +9,7 @@ from pathlib import Path
 
 from gungye_wiki.adapters.fs import LocalFS
 from gungye_wiki.adapters.own_log import OwnRepo
-from gungye_wiki.adapters.peers import replace_file
+from gungye_wiki.adapters.system.replace_file import rewrite_file
 from gungye_wiki.adapters.vcs.push_hook import checkout_of, shared_git_folder
 from gungye_wiki.adapters.vcs.trust import is_trusted, lesson_fact, make_settings_dir, only_mine, settings_dir
 from gungye_wiki.domain.lesson_list import LessonList, ListedFiles, as_json, from_json
@@ -40,7 +40,7 @@ def keep_lesson_places(listed: LessonList, repos: Iterable[OwnRepo], apart: str 
     text = as_json(replace(listed, files=accepted))
     if not file.exists() or file.read_bytes() != text.encode("utf-8"):
         make_settings_dir()
-        replace_file(file, text, mode=0o600)
+        rewrite_file(file, text, mode=0o600)
 
 
 def forget_apart(name: str) -> None:
