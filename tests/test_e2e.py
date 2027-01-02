@@ -46,7 +46,7 @@ class TestE2E(unittest.TestCase):
             "none": NoneVersionControl(),
         }
         adapters = {
-            "code": CodeEvidenceAdapter(),
+            "code": CodeEvidenceAdapter(vcs_map["code"]),  # as the program: a clone by tag or a detached one has no local main
             "doc": DocEvidenceAdapter(),
             "law": LawEvidenceAdapter(),
         }
