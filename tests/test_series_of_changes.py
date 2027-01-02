@@ -5,8 +5,10 @@ The seeds are fixed. All names are invented."""
 from __future__ import annotations
 
 import random
+import sqlite3
 import sys
 import unittest
+from contextlib import closing
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -110,6 +112,20 @@ class SeriesOfChangesTest(TestRowsInMemory):
             with LivingCodec(clock=clock).look(self.dir) as unit:
                 files = said_by_files(self.dir)
                 self.assertEqual((without_texts(unit.everything()).to_dict(), unit.uids(), unit.times()), (files.rows.to_dict(), files.uids, files.times), steps)
+
+    def test_a_switch_of_the_passage_setting_is_kept_without_a_new_row(self) -> None:
+        for before, after in ((True, False), (False, True), (True, True), (False, False)):
+            with self.subTest(before=before, after=after):
+                folder = self.empty_kb()
+                settings = Path(folder).parent / "kb.toml"
+                text = settings.read_text(encoding="utf-8")
+                for stored in (before, after):
+                    settings.write_text(text + ("" if stored else "\n[dumps]\nstore_doc_passages = false\n"), encoding="utf-8")
+                    with self.codec().change(folder) as unit:
+                        unit.keep()
+                with closing(sqlite3.connect(self.codec().way(folder).database.path)) as conn:
+                    kept = conn.execute("SELECT value FROM build_info WHERE key = 'dump_policy'").fetchall()
+                self.assertEqual(kept, [(f"none:{after}",)])
 
     def test_series_1(self) -> None:
         self.series(1)

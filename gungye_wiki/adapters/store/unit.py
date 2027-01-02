@@ -265,7 +265,7 @@ class LivingChange(Ending, LivingUnit):
         if files:
             self._write(files, bool(why.restored))
             self._codec.masked.update(masked)  # written, so no part of what is refused
-        elif any(self._new.values()) or old_policy not in ([None], [f"{self._storage}:True"]):  # the text of a passage stands in no file
+        elif any(self._new.values()) or old_policy != [f"{self._storage}:{self._store_documents}"]:  # a passage's text stands in no file
             self._keep_local()
         return refused
 
