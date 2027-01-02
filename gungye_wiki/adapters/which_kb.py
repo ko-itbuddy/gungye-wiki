@@ -11,9 +11,10 @@ import tomllib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from gungye_wiki.adapters.peers import read_identity, read_list, replace_file
+from gungye_wiki.adapters.peers import read_identity, read_list
 from gungye_wiki.adapters.seen_kbs import seen_or_searched
 from gungye_wiki.adapters.system.home_place import expanded, user_home
+from gungye_wiki.adapters.system.replace_file import rewrite_file
 from gungye_wiki.adapters.vcs.trust import in_powershell, make_settings_dir, only_mine, quoted, settings_dir, shown
 from gungye_wiki.domain.peers import ListedKB, problem_with
 
@@ -77,7 +78,7 @@ def write_defaults(new: Defaults) -> None:
     lines += ["", "[here]", *(f"{json.dumps(folder, ensure_ascii=False)} = {json.dumps(name)}" for folder, name in sorted(new.here.items()))]
     file = defaults_file()
     make_settings_dir()
-    replace_file(file, "\n".join(lines) + "\n", mode=0o600)
+    rewrite_file(file, "\n".join(lines) + "\n", mode=0o600)
 
 
 def _listed() -> tuple[ListedKB, ...]:

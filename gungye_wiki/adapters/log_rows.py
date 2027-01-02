@@ -18,6 +18,7 @@ from gungye_wiki.adapters.codec.on_disk import files_in
 from gungye_wiki.adapters.store.rows import Writing
 from gungye_wiki.adapters.store.stored_text import unquoted
 from gungye_wiki.adapters.store.subtypes import hydrate
+from gungye_wiki.adapters.system.replace_file import replace_file
 from gungye_wiki.domain.model import Rows
 from gungye_wiki.domain.table_files import path_of, table_of
 
@@ -126,9 +127,8 @@ def keep_seen(kb_dir: Path, folder: Path, before: Mapping[str, list[int]], rows:
     days = {day: [state, left_out.get(day, [])] for day, state in states(folder).items() if before.get(day) == state}
     file = kb_dir / SEEN
     file.parent.mkdir(exist_ok=True)
-    new = file.with_suffix(".tmp")
-    new.write_text(json.dumps({"rows": _nodes(rows), "days": days, "lessons": dict(lessons)}), encoding="utf-8")
-    new.replace(file)
+    held = json.dumps({"rows": _nodes(rows), "days": days, "lessons": dict(lessons)})
+    replace_file(file, held, mode=None, follow_link=False, newline=None)
 
 
 def lessons_read(kb_dir: Path) -> dict[str, str]:

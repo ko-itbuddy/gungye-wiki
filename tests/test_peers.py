@@ -146,13 +146,13 @@ class TestIdentity(PeersCase):
 
     def test_a_name_is_written_alone_and_over_nothing_newer(self) -> None:
         kb = self.new_kb("one")
-        file, write, alone = kb / "kb.toml", of_peers.replace_file, []
+        file, write, alone = kb / "kb.toml", of_peers.rewrite_file, []
 
         def seen(path: Path, text: str) -> None:
             alone.append(not state_lock._held()[kb / ".state" / "dumps.lock"].shared)
             write(path, text)
 
-        with mock.patch.object(of_peers, "replace_file", seen):
+        with mock.patch.object(of_peers, "rewrite_file", seen):
             self.ok(peers, "name", "--name", "shop", "--kb", str(kb))
         self.assertEqual(alone, [True])  # so no pack comes or goes between the reading and the writing
 

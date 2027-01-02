@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import tempfile
 import tomllib
 from collections.abc import Callable, Collection, Iterable, Mapping
 from functools import cached_property
@@ -20,6 +19,7 @@ from gungye_wiki.adapters.cache._paths import default_cache_dir
 from gungye_wiki.adapters.system.file_lock import take_lock
 from gungye_wiki.adapters.own_source import OwnSource, address_marks, addresses_of, folders_of
 from gungye_wiki.adapters.state_lock import state_lock
+from gungye_wiki.adapters.system.replace_file import rewrite_file
 from gungye_wiki.adapters.vcs.git_env import run_git
 from gungye_wiki.adapters.vcs.inside import refuse_kb_link
 from gungye_wiki.adapters.vcs.trust import make_settings_dir, only_mine, settings_dir, shown
@@ -114,7 +114,7 @@ def _write_identity(kb_dir: Path, identity: Identity) -> None:
         raise ValueError(f"{shown(kb_dir / 'kb.toml', 400)}: [kb] is written in a form this command does not change; edit it by hand")
     if _parsed(kb_dir)[0] != text:  # an editor takes no lock
         raise ChangedMeanwhile(f"{shown(kb_dir / 'kb.toml', 400)} was changed while this ran; nothing was written, run this again")
-    replace_file(kb_dir / "kb.toml", new)
+    rewrite_file(kb_dir / "kb.toml", new)
 
 
 def read_list() -> tuple[ListedKB, ...]:
@@ -420,23 +420,7 @@ def write_list(change: Callable[[tuple[ListedKB, ...]], Iterable[ListedKB]]) -> 
     file = list_file()
     with open(file.with_name(f"{file.name}.lock"), "a+b", opener=lambda name, how: os.open(name, how, 0o600)) as lock:
         take_lock(lock)
-        replace_file(file, "# KBs of this machine, written by scripts/peers.py. Yours alone: it belongs in no KB.\n" + "".join(
+        rewrite_file(file, "# KBs of this machine, written by scripts/peers.py. Yours alone: it belongs in no KB.\n" + "".join(
             f"\n[{kb.name}]\npath = {json.dumps(kb.path, ensure_ascii=False)}\nid = \"{kb.id}\"\ntrust = {str(kb.trust).lower()}\n"
             + (f"split_from = {json.dumps(kb.split_from, ensure_ascii=False)}\n" if kb.split_from else "")
             for kb in sorted(change(read_list()), key=lambda kb: kb.name)), mode=0o600)
-
-
-def replace_file(path: Path, text: str, mode: int | None = None) -> None:
-    """The old content or the new, never half; a link the user made stays a link."""
-    path = path.resolve()
-    if mode is None:
-        mode = path.stat().st_mode & 0o777
-    handle, temporary = tempfile.mkstemp(prefix=f"{path.name}.", suffix=".tmp", dir=path.parent)  # of this command alone
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
-            out.write(text)
-        os.chmod(temporary, mode)
-        os.replace(temporary, path)
-    except BaseException:
-        os.unlink(temporary)
-        raise

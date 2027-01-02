@@ -22,13 +22,13 @@ from typing import TextIO
 
 from gungye_wiki.adapters.system.any_link import is_link
 from gungye_wiki.adapters.cache._paths import default_cache_dir
-from gungye_wiki.adapters.peers import replace_file
 from gungye_wiki.adapters.system.home_place import holds_home
 from gungye_wiki.adapters.system.names_here import one_name
 from gungye_wiki.adapters.system.owner import belongs_to_me
 from gungye_wiki.adapters.system.passing_places import is_temporary
 from gungye_wiki.adapters.vcs.trust import make_settings_dir, only_mine, settings_dir
 from gungye_wiki.adapters.codec.on_disk import files_in
+from gungye_wiki.adapters.system.replace_file import rewrite_file
 from gungye_wiki.domain.links import stored_address
 from gungye_wiki.domain.peers import Identity, identity_of
 from gungye_wiki.domain.signs import is_commit
@@ -93,7 +93,7 @@ def _read(file: Path) -> SeenKB | None:
 
 
 def _write(kb: Path, who: Identity, how: str) -> None:
-    replace_file(_file(kb), json.dumps(asdict(SeenKB(str(kb), who.id, who.name, who.visibility, how, int(time.time())))), mode=0o600)
+    rewrite_file(_file(kb), json.dumps(asdict(SeenKB(str(kb), who.id, who.name, who.visibility, how, int(time.time())))), mode=0o600)
 
 
 def _usable() -> bool:
@@ -200,7 +200,7 @@ def search_folders() -> list[str]:
 def set_search_folders(folders: list[str]) -> None:
     file = search_file()
     make_settings_dir()
-    replace_file(file, "".join(f"{folder}\n" for folder in folders), mode=0o600)
+    rewrite_file(file, "".join(f"{folder}\n" for folder in folders), mode=0o600)
 
 
 def search(seconds: float = 10.0) -> bool:

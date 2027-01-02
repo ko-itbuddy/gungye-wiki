@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import os
 from collections.abc import Collection
+from contextlib import suppress
 from pathlib import Path
 
+from gungye_wiki.adapters.system.replace_file import replace_file
 from gungye_wiki.adapters.vcs.trust import add_to_own, settings_dir
 
 _MOST, _LONGEST = 100, 1000
@@ -59,10 +61,6 @@ def no_longer_waiting(folders: Collection[Path]) -> None:
     file = waiting_file()
     if not file.exists():
         return
-    part = file.with_name(f"{file.name}.{os.getpid()}.part")  # two that run at once do not share one
-    try:
-        part.unlink(missing_ok=True)
-        add_to_own(part, "".join(f"{folder}\n" for folder in kept))
-        os.replace(part, file)
-    except OSError:
-        pass
+    with suppress(OSError):
+        replace_file(file, "".join(f"{folder}\n" for folder in kept), mode=0o600, follow_link=False, newline=None,
+                     prefix=f"{file.name}.")

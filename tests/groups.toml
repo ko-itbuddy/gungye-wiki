@@ -659,6 +659,7 @@ files = [
     "test_names_and_addresses",
     "test_no_clock",
     "test_no_old_names",
+    "test_one_place_for_jobs",
     "test_one_place_for_systems",
     "test_perf_areas",
     "test_publish_examples",

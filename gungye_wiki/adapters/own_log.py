@@ -13,8 +13,9 @@ from datetime import date, time
 from pathlib import Path
 from typing import Any
 
-from gungye_wiki.adapters.peers import read_list, replace_file
+from gungye_wiki.adapters.peers import read_list
 from gungye_wiki.adapters.system.home_place import any_below, same_place
+from gungye_wiki.adapters.system.replace_file import rewrite_file
 from gungye_wiki.adapters.vcs.push_hook import shared_git_folder
 from gungye_wiki.adapters.vcs.trust import make_settings_dir, only_mine, settings_dir
 from gungye_wiki.domain.peers import problem_with
@@ -204,7 +205,7 @@ def write_own_log(new: OwnLog) -> None:
         lines += ["", "# Another log, and the remotes around it that you agreed to.", "[[agreed]]", *(f"{key} = {_toml(value)}" for key, value in asdict(yes).items())]
     for one in new.apart:
         lines += ["", "# What is done below these folders goes into this log and into no other.", "[[apart]]", *(f"{key} = {_toml(value)}" for key, value in asdict(one).items())]
-    replace_file(own_log_file(), "\n".join(lines) + "\n", mode=0o600)
+    rewrite_file(own_log_file(), "\n".join(lines) + "\n", mode=0o600)
 
 
 def remotes_around(folder: Path) -> Remotes:

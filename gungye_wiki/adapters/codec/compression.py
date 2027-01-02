@@ -9,7 +9,6 @@ import io
 import os
 import stat
 import sys
-import tempfile
 import zlib
 import tomllib
 from collections.abc import Callable, Iterator
@@ -19,6 +18,7 @@ from types import ModuleType
 from typing import BinaryIO, cast
 
 from gungye_wiki.adapters.codec.on_disk import refuse_linked
+from gungye_wiki.adapters.system.replace_file import replace_file
 
 MAX_DUMP_BYTES = 512 * 1024 * 1024
 MAX_LINE_BYTES = 16 * 1024 * 1024
@@ -264,14 +264,7 @@ def update_attributes(folder: Path, mode: str) -> None:
 def write_text_atomically(path: Path, text: str) -> None:
     if path.is_symlink():
         raise ValueError(f"{path.name} is a link")
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
-        temporary = Path(out.name)
-        try:
-            out.write(text.encode("utf-8"))
-            out.close()
-            temporary.replace(path)
-        finally:
-            temporary.unlink(missing_ok=True)
+    replace_file(path, text.encode("utf-8"), mode=0o600, follow_link=False)
 
 
 def textconv() -> int:

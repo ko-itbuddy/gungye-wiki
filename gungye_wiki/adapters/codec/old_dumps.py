@@ -22,6 +22,7 @@ from gungye_wiki.adapters.codec.with_git import refuse_gone, refuse_while_git_wr
 from gungye_wiki.adapters.codec.sqldump import (
     SqlDumpCodec, _encoded, _files, _look_at_text, _parse_files, _parse_time, _parse_values_expr, parse_line, refuse_newer,
 )
+from gungye_wiki.adapters.system.replace_file import replace_file
 from gungye_wiki.adapters.vcs.git_env import run_git
 from gungye_wiki.adapters.vcs.state_folder import STATE, ignored
 from gungye_wiki.domain import table_parts, tsid
@@ -466,9 +467,7 @@ class OldWiki:
         path = self.kb_dir / name
         if path.exists() and not path.read_bytes().startswith(head.encode("utf-8")):
             raise ValueError(f"{path} is a file of yours: give it another name, then run the command again")
-        part = path.with_name(f"{name}.part")
-        part.write_bytes(text.encode("utf-8", "replace"))
-        os.replace(part, path)
+        replace_file(path, text.encode("utf-8", "replace"), mode=None, follow_link=False)
         return path
 
     def notes_of_move(self, name: str) -> dict[str, Any]:
@@ -487,10 +486,7 @@ class OldWiki:
             return path
         path.parent.mkdir(parents=True, exist_ok=True)
         os.chmod(path.parent, 0o700)
-        part = path.with_name(f"{name}.part")
-        part.write_text(json.dumps(held, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        os.chmod(part, 0o600)
-        os.replace(part, path)
+        replace_file(path, json.dumps(held, ensure_ascii=False, indent=1) + "\n", mode=0o600, follow_link=False, newline=None)
         return path
 
     def back_up(self, old: str, now: datetime) -> Path:

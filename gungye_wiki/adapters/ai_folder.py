@@ -6,8 +6,8 @@ import hashlib
 from pathlib import Path
 
 from gungye_wiki import __version__
-from gungye_wiki.adapters.peers import replace_file
 from gungye_wiki.adapters.system.any_link import is_link
+from gungye_wiki.adapters.system.replace_file import rewrite_file
 
 NAMES = ("CLAUDE.md", "AGENTS.md")  # Claude Code reads the first, Codex and Antigravity the second
 _MARK = "<!-- Gungye Wiki "
@@ -23,7 +23,7 @@ def keep_rules(folder: Path, rules: str) -> list[Path]:
         if is_link(file) or file.exists() and not _as_written(file):
             theirs.append(file)
         elif not file.exists() or file.read_text(encoding="utf-8") != new:
-            replace_file(file, new, mode=0o644)
+            rewrite_file(file, new, mode=0o644)
     return theirs
 
 

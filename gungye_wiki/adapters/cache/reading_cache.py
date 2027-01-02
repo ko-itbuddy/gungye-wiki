@@ -5,14 +5,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import shutil
-import tempfile
 from pathlib import Path
 from typing import Any
 
 from gungye_wiki.adapters.cache._paths import kept_name, private_folder, remove_inside
 from gungye_wiki.adapters.program import program_id
+from gungye_wiki.adapters.system.replace_file import replace_file
 
 _KB = "kb.path"
 
@@ -41,7 +40,6 @@ class FolderReadings:
 
     def put(self, source: str, reader: str, key: str, data: dict[str, Any]) -> None:
         """Replace what is kept. A failure only means that the next map reads it again."""
-        fresh = ""
         try:
             self.base.parent.parent.mkdir(parents=True, exist_ok=True)
             for folder in (self.base.parent, self.base, self.kept):
@@ -52,13 +50,10 @@ class FolderReadings:
                 (self.kept / _KB).write_text(str(self.kb_dir), encoding="utf-8")
                 self._tidy()
             body = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-            handle, fresh = tempfile.mkstemp(prefix="new-", dir=self.kept)
-            with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
-                out.write(f"{key} {hashlib.sha256(body.encode('utf-8')).hexdigest()}\n{body}")
-            os.replace(fresh, self._file(source, reader))
+            held = f"{key} {hashlib.sha256(body.encode('utf-8')).hexdigest()}\n{body}"
+            replace_file(self._file(source, reader), held, mode=0o600, follow_link=False, prefix="new-")
         except (OSError, ValueError, TypeError):
-            if fresh:
-                Path(fresh).unlink(missing_ok=True)
+            pass
 
     def forget(self) -> bool:
         """Deletes the readings of this KB, for text that must be nowhere. False: something could not be deleted."""

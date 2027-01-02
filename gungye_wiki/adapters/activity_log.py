@@ -16,6 +16,7 @@ from typing import Any
 
 from gungye_wiki import __version__
 from gungye_wiki.adapters.cache._paths import default_cache_dir
+from gungye_wiki.adapters.system.replace_file import replace_file
 from gungye_wiki.domain.activity import action_label, extract_kb_arg
 
 
@@ -37,18 +38,8 @@ def _write_atomic(target: Path, payload: dict[str, Any]) -> None:
         cache_root.parent.mkdir(parents=True, exist_ok=True)
         for folder in (cache_root, target.parent):
             folder.mkdir(mode=0o700, exist_ok=True)
-        tmp = target.with_name(f".{target.name}.{os.getpid()}.{time.monotonic_ns()}.tmp")
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                json.dump(payload, handle, ensure_ascii=False)
-        except Exception:
-            try:
-                tmp.unlink(missing_ok=True)
-            except OSError:
-                pass
-            raise
-        os.replace(tmp, target)
+        replace_file(target, json.dumps(payload, ensure_ascii=False), mode=0o600, follow_link=False, newline=None,
+                     prefix=f".{target.name}.")
     except OSError:
         return
 

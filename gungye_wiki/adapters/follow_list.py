@@ -7,7 +7,7 @@ import tomllib
 from collections.abc import Sequence
 from pathlib import Path
 
-from gungye_wiki.adapters.peers import replace_file
+from gungye_wiki.adapters.system.replace_file import rewrite_file
 from gungye_wiki.adapters.vcs.inside import refuse_kb_link
 
 
@@ -28,7 +28,7 @@ def write_follow(kb_dir: Path, columns: Sequence[str]) -> None:
         new = "".join([*lines[:head], lines[head].rstrip() + "\n", *lines[head + 1:start], written, *lines[end:]])
     if _read(new) != wanted:
         raise ValueError(f"{path}: [values] is written in a form this command does not change; add {columns[-1]!r} to follow by hand")
-    replace_file(path, new)
+    rewrite_file(path, new)
 
 
 def _read(text: str) -> object:
