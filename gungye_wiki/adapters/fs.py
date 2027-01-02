@@ -8,6 +8,7 @@ import os
 import shutil
 import tempfile
 import threading
+import time
 import tomllib
 from contextlib import suppress
 from collections.abc import Callable, Sequence
@@ -277,7 +278,10 @@ class LocalFS:
             take_lock(lock)
             try:
                 before = target.read_text(encoding="utf-8")
-            except (FileNotFoundError, UnicodeDecodeError):
+            except FileNotFoundError:
+                before = ""
+            except UnicodeDecodeError:  # keep what cannot be read, so that writing anew does not lose it
+                os.replace(target, target.with_name(f"{target.name}.unreadable-{time.time_ns()}"))
                 before = ""
             handle, temporary = tempfile.mkstemp(dir=target.parent, suffix=".tmp")  # 0600
             try:

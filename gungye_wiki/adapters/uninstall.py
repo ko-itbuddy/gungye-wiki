@@ -394,8 +394,8 @@ def remove_dir_safely(kind: str, path: Path, *, dry_run: bool, home_dir: Path | 
             kb_path = entry_path.resolve()
             if kb_path == resolved or resolved in kb_path.parents:
                 return UninstallOutcome(kind, str(path), "failed", "refusing to delete directory containing a registered knowledge base", (manual_rm(path),))
-    except (OSError, ValueError):
-        pass
+    except (OSError, ValueError) as exc:  # unknown whether a wiki lies inside: delete nothing
+        return UninstallOutcome(kind, str(path), "failed", f"not deleted, it may hold a registered knowledge base: {exc}; repair that file first", (manual_rm(path),))
     if dry_run:
         return UninstallOutcome(kind, str(path), "dry-run", "would delete directory")
     try:

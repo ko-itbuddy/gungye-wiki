@@ -172,8 +172,14 @@ class GitPushHook:
         self.repository = str(self.common or "")
 
     def _lines(self, *args: str) -> list[str]:
+        if self.common is None:  # no repository: nothing to ask git about
+            return []
         done = run_git(self.kb_dir, list(args), text=True, encoding="utf-8", errors="surrogateescape")
-        return done.stdout.splitlines() if done.returncode == 0 else []
+        if done.returncode == 0:
+            return done.stdout.splitlines()
+        if args[0] == "config" and done.returncode == 1:  # not set
+            return []
+        raise OSError(f"git does not answer `git {args[0]}` for {self.top}")
 
     def _hooks(self) -> Path:
         """Where git looks for hooks."""
@@ -181,7 +187,7 @@ class GitPushHook:
         named = self._lines("config", "--get-all", "--type=path", "core.hooksPath")[:-1]  # the last one is our own, see `git_env`
         if not named:
             return self.common / "hooks"
-        top = self._lines("rev-parse", "--show-toplevel")
+        top = [] if self.top == self.common else self._lines("rev-parse", "--show-toplevel")  # a bare one has none
         return (Path(top[0] if top else self.kb_dir) / named[-1]).resolve()
 
     def _own(self, path: Path) -> bool:
