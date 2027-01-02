@@ -607,6 +607,9 @@ def verify(commit: str, base: str, words_file: Path | None, jobs: int, work: Pat
         if not commit:
             changes = copy_changes(clone)
         _ask(["uv", "sync", "--quiet", "--extra", "map", "--extra", "ddl", "--group", "dev"], clone, env)
+        pinned = clone / "tests" / "reached-requirements.txt"
+        if pinned.is_file():  # packages that only tests need; they are not in uv.lock
+            _ask(["uv", "pip", "install", "--quiet", "--python", python_of(clone), "-r", str(pinned)], clone, env)
     what = f"commit={sha[:12]}" if commit else f"work-folder={sha[:12]}+{changes}-changed-files"
     print(f"{what} in {work}, process {os.getpid()}", flush=True)
 
