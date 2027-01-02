@@ -101,6 +101,11 @@ class TestDeletionsThatCannotBeFollowed(_RepoCase):
         files = {p.stem: p.read_bytes() for p in self.dumps.glob("*.sql")}
         with self.assertRaisesRegex(DumpFormatError, "which rows are deleted"):
             sqldump6.parse_files(files, strict=True, uids={}, kb_dir=self.kb)
+        named = "id-migration-1.json cannot be read"
+        with self.assertRaisesRegex(DumpFormatError, named):
+            sqldump6.parse_files(files, strict=True, uids={}, kb_dir=self.kb)
+        _, errors = sqldump6.parse_files(files, strict=False, uids={}, kb_dir=self.kb)
+        self.assertTrue(any(named in error and "which rows are deleted" in error for error in errors), errors)
 
 
 if __name__ == "__main__":
