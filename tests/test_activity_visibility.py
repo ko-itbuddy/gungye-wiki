@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import io
 import json
@@ -246,7 +247,9 @@ class TestActivityHook(unittest.TestCase):
             self.assertNotIn("secret prompt", parsed["systemMessage"])
         self.assertNotIn("import re", (ROOT / "agent-src" / "hooks" / "activity.py").read_text(encoding="utf-8"))
         self.assertNotIn("import re", (ROOT / "gungye_wiki" / "domain" / "activity.py").read_text(encoding="utf-8"))
-        self.assertNotIn("import re", (ROOT / "gungye_wiki" / "adapters" / "activity_log.py").read_text(encoding="utf-8"))
+        tree = ast.parse((ROOT / "gungye_wiki" / "adapters" / "activity_log.py").read_text(encoding="utf-8"))
+        imported = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
+        self.assertNotIn("re", imported | {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)})
 
     def test_cache_root_is_private_under_0002_umask(self) -> None:
         if not hasattr(os, "umask") or os.name == "nt":

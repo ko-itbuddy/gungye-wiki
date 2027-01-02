@@ -27,6 +27,7 @@ from typing import IO, Any
 
 from gungye_wiki.adapters.cache._paths import default_cache_dir
 from gungye_wiki.adapters.system.file_lock import try_lock
+from gungye_wiki.adapters.system.replace_file import replace_file
 from gungye_wiki.domain.git_address import SCHEMES, parts_of
 from gungye_wiki.domain.signs import is_number
 from gungye_wiki.domain.steps import in_step, step
@@ -290,14 +291,7 @@ def _number(kept: dict[str, Any], key: str) -> float:
 
 
 def _write(file: Path, what: dict[str, Any]) -> None:
-    handle, fresh = tempfile.mkstemp(prefix="new-", dir=file.parent)
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8") as out:
-            json.dump(what, out)
-        os.replace(fresh, file)
-    except OSError:
-        Path(fresh).unlink(missing_ok=True)
-        raise
+    replace_file(file, json.dumps(what), mode=0o600, follow_link=False, newline=None, prefix="new-")
 
 
 def _failed(args: list[str], why: str) -> Answer:

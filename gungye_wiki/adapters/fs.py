@@ -6,8 +6,6 @@ import json
 import re
 import os
 import shutil
-import tempfile
-import threading
 import time
 import tomllib
 from contextlib import suppress
@@ -22,6 +20,7 @@ from gungye_wiki.adapters.kept_files import read_kept
 from gungye_wiki.adapters.system.file_lock import take_lock
 from gungye_wiki.adapters.system.may_open import can_enter, can_list
 from gungye_wiki.adapters.peers import identity_lines
+from gungye_wiki.adapters.system.replace_file import mode_of, replace_file
 from gungye_wiki.adapters.vcs.inside import KB_FOLDERS, inside, refuse_kb_link
 from gungye_wiki.adapters.vcs.trust import in_powershell, quoted, shown
 from gungye_wiki.adapters.yaml_text import read_kag_yaml
@@ -230,12 +229,9 @@ class LocalFS:
 
     def replace_text(self, path: str, text: str) -> None:
         """Write through a temporary file and a rename: the old content or the new, never half."""
-        temporary = f"{path}.{os.getpid()}-{threading.get_ident()}.tmp"  # two writers must not share one
-        try:
-            self.write_text(temporary, text)
-            os.replace(temporary, path)
-        finally:
-            Path(temporary).unlink(missing_ok=True)
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        replace_file(target, text.replace("\r\n", "\n"), mode=None, follow_link=False)
 
     def create_private(self, path: str, data: bytes) -> bool:
         """A new file for this user alone, in a folder for this user alone. False: there is one already."""
@@ -254,17 +250,7 @@ class LocalFS:
         target = Path(path)
         if target.is_symlink():
             raise ValueError(f"{target} is a link; not writing to what it points at")
-        handle, temporary = tempfile.mkstemp(dir=target.parent, prefix=".", suffix=".tmp")
-        try:
-            with os.fdopen(handle, "wb") as out:
-                out.write(after)
-            os.chmod(temporary, target.stat().st_mode & 0o777)
-            if target.read_bytes() != before:
-                return False
-            os.replace(temporary, target)
-            return True
-        finally:
-            Path(temporary).unlink(missing_ok=True)
+        return replace_file(target, after, mode=mode_of(target), follow_link=False, still_wanted=lambda: target.read_bytes() == before)
 
     def change_private(self, path: str, change: Callable[[str], str]) -> None:
         """Replace a file that only this user may read by `change` of its text; one writer at a time."""
@@ -283,13 +269,7 @@ class LocalFS:
             except UnicodeDecodeError:  # keep what cannot be read, so that writing anew does not lose it
                 os.replace(target, target.with_name(f"{target.name}.unreadable-{time.time_ns()}"))
                 before = ""
-            handle, temporary = tempfile.mkstemp(dir=target.parent, suffix=".tmp")  # 0600
-            try:
-                with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
-                    out.write(change(before))
-                os.replace(temporary, target)
-            finally:
-                Path(temporary).unlink(missing_ok=True)
+            replace_file(target, change(before), mode=0o600, follow_link=False)
 
     def resolve_path(self, base: str, rel: str) -> str:
         p = Path(rel)

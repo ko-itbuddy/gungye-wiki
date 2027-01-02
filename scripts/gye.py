@@ -31,7 +31,6 @@ import os
 import stat
 import subprocess
 import sys
-import tempfile
 from pathlib import Path, PureWindowsPath
 from typing import TextIO
 
@@ -89,6 +88,7 @@ from gungye_wiki.adapters.system.on_path import FULL_FOLDERS, entries, on_path  
 from gungye_wiki.adapters.program import SHIM_IS_SAFE  # noqa: E402
 from gungye_wiki.adapters.program import SHIM_MARK as _MARK  # noqa: E402
 from gungye_wiki.adapters.program import is_legacy_shim, kind_of, legacy_shim, program_line, shim_target  # noqa: E402
+from gungye_wiki.adapters.system.replace_file import replace_file
 
 _LSP_VERBS = ("install", "uninstall", "list", "doctor")
 _AI_TOOLS = ("claude", "codex", "agy")
@@ -287,11 +287,7 @@ def _setup(argv: list[str]) -> int:
     before = shim_target(path) if there else None
     path.parent.mkdir(parents=True, exist_ok=True)
     # In one step: an `gye` that starts at this moment reads the old file or the new one, never a part.
-    with tempfile.TemporaryDirectory(prefix=".gye-setup.", dir=path.parent) as folder:
-        new = Path(folder) / path.name
-        new.write_text(content, encoding="utf-8", newline="")
-        new.chmod(0o755)
-        new.replace(path)
+    replace_file(path, content, mode=0o755, follow_link=False, newline="", prefix=".gye-setup.")
     print(f"ok wrote {path}")
     if code := retire_legacy_setup():
         return code

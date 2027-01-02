@@ -5,10 +5,10 @@ the folder stay as they are. A folder that is marked can be asked; a write is re
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from gungye_wiki.adapters.system.any_link import is_link
+from gungye_wiki.adapters.system.replace_file import replace_file
 
 MARK = ".state/moved-to"
 
@@ -44,12 +44,7 @@ def put_mark(kb_dir: Path, new: Path) -> Path:
     if is_link(mark.parent) or is_link(mark):
         raise ValueError(f"{mark.parent} is a link or holds one")
     mark.parent.mkdir(exist_ok=True)
-    half = mark.with_name(f"{mark.name}.{os.getpid()}.tmp")
-    try:
-        half.write_text(f"{new}\n", encoding="utf-8", newline="\n")
-        os.replace(half, mark)
-    finally:
-        half.unlink(missing_ok=True)
+    replace_file(mark, f"{new}\n", mode=None, follow_link=False, prefix=f"{mark.name}.")
     return mark
 
 

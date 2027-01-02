@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import tempfile
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -28,6 +27,7 @@ from gungye_wiki.adapters.program import installed_plugins, is_legacy_shim, lega
 from gungye_wiki.adapters.system.home_place import user_home
 from gungye_wiki.adapters.system.kind import windows_shells
 from gungye_wiki.adapters.system.on_path import on_path
+from gungye_wiki.adapters.system.replace_file import mode_of, replace_file
 from gungye_wiki.adapters.vcs.push_hook import BESIDE, GitPushHook
 from gungye_wiki.adapters.vcs.trust import only_mine, settings_dir
 from gungye_wiki.domain.shell_words import quoted
@@ -71,21 +71,8 @@ def manual_rm(path: Path) -> str:
 
 def _atomic_write_text(path: Path, content: str, *, newline: str | None = None) -> None:
     """Write `content` via a temp file in the same directory and replace `path` atomically."""
-    mode = (path.stat().st_mode & 0o777) if not windows_shells() and path.exists() else None
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline=newline) as handle:
-            handle.write(content)
-            handle.flush()
-        if mode is not None:
-            os.chmod(tmp_name, mode)
-        os.replace(tmp_name, path)
-    except BaseException:
-        try:
-            os.unlink(tmp_name)
-        except OSError:
-            pass
-        raise
+    mode = mode_of(path) if not windows_shells() and path.exists() else 0o600
+    replace_file(path, content, mode=mode, follow_link=False, newline=newline, prefix=f".{path.name}.")
 
 
 def _toml_table_header(line: str) -> str | None:

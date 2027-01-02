@@ -7,14 +7,13 @@ immediately re-checked so results match a full cold `check_all_layers` run.
 from __future__ import annotations
 
 import json
-import os
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any
 
-from gungye_wiki.adapters.cache._paths import NO_WRITING, default_cache_dir
+from gungye_wiki.adapters.cache._paths import default_cache_dir
 from gungye_wiki.adapters.system.any_link import is_link
+from gungye_wiki.adapters.system.replace_file import replace_file
 from gungye_wiki.domain import layer_rules
 from gungye_wiki.domain.layer_rules import REQUIRED_LAYERS, LayerViolation, check_module_imports
 
@@ -73,23 +72,12 @@ def _write_cache(cache_path: Path, py_ver: list[int], rules_stamp: list[int], re
         ensure_ascii=False,
         separators=(",", ":"),
     )
-    tmp_path = ""
     try:
         cache_path.parent.parent.mkdir(parents=True, exist_ok=True)
         cache_path.parent.mkdir(mode=0o700, exist_ok=True)
-        fd, tmp_path = tempfile.mkstemp(prefix=".layers-", suffix=".tmp", dir=cache_path.parent)
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as out:
-            out.write(payload)
-        os.chmod(tmp_path, 0o600)
-        os.replace(tmp_path, cache_path)
-    except OSError as exc:
-        if tmp_path:
-            try:
-                Path(tmp_path).unlink(missing_ok=True)
-            except OSError:
-                pass
-        if exc.errno not in NO_WRITING:
-            return
+        replace_file(cache_path, payload, mode=0o600, follow_link=False, prefix=".layers-")
+    except OSError:
+        return
 
 
 def _scan_layer(

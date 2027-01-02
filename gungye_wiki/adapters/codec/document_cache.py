@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 import stat
-import tempfile
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import ExitStack, contextmanager, suppress
@@ -21,6 +20,7 @@ from gungye_wiki.adapters.system.change_time import changed_ns
 from gungye_wiki.adapters.system.home_place import under_home, user_home
 from gungye_wiki.adapters.system.kind import system_name, windows_paths
 from gungye_wiki.adapters.system.owner import belongs_to_me, files_have_owners
+from gungye_wiki.adapters.system.replace_file import replace_file
 from gungye_wiki.adapters.vcs.git_env import run_git
 from gungye_wiki.domain.checks import LOCAL_DOCUMENTS, reviewed_chunk_ids
 from gungye_wiki.domain.model import Rows
@@ -264,14 +264,7 @@ def _write_pieces_at(dir_fd: int, name: str, data: bytes) -> None:
 
 
 def _write_pieces(path: Path, data: bytes) -> None:
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
-        pending = Path(out.name)
-        try:
-            out.write(data)
-            out.close()
-            pending.replace(path)
-        finally:
-            pending.unlink(missing_ok=True)
+    replace_file(path, data, mode=0o600, follow_link=False)
 
 
 class DocumentCache:

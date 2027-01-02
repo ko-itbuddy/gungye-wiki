@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from gungye_wiki.adapters.system.on_path import FULL_FOLDERS
+from gungye_wiki.adapters.system.replace_file import replace_file
 from gungye_wiki.adapters.vcs.git_env import NotAccepted, run_git
 from gungye_wiki.adapters.vcs.trust import trust_file
 from gungye_wiki.domain.model import UntrustedRepositoryError
@@ -233,13 +234,7 @@ class GitPushHook:
         if there == text or self._of_another_clone(there):
             return False
         hook.parent.mkdir(exist_ok=True)
-        new = hook.with_name(f"{hook.name}.{os.getpid()}")
-        try:
-            new.write_text(text, encoding="utf-8", newline="\n")
-            new.chmod(0o755)
-            os.replace(new, hook)
-        finally:
-            new.unlink(missing_ok=True)
+        replace_file(hook, text, mode=0o755, follow_link=False, prefix=f"{hook.name}.")
         return True
 
     def _of_another_clone(self, text: str) -> bool:

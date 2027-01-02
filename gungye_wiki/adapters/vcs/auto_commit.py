@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from gungye_wiki.adapters.system.replace_file import replace_file
 from gungye_wiki.adapters.vcs.git_env import run_git
 from gungye_wiki.adapters.vcs.trust import make_settings_dir, settings_dir
 from gungye_wiki.domain import key_files, redaction
@@ -91,15 +92,7 @@ def _write_entries(entries: list[tuple[str, str]]) -> None:
         f"[[folders]]\nrepo = {json.dumps(repo, ensure_ascii=False)}\nfolder = {json.dumps(folder, ensure_ascii=False)}\nenabled = true\n"
         for repo, folder in sorted(set(entries))
     ]
-    fd, tmp_name = tempfile.mkstemp(prefix=".auto-commit-", dir=target.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write("\n".join(blocks))
-        os.chmod(tmp_name, 0o600)
-        os.replace(tmp_name, target)
-    except BaseException:
-        Path(tmp_name).unlink(missing_ok=True)
-        raise
+    replace_file(target, "\n".join(blocks), mode=0o600, follow_link=False, prefix=".auto-commit-")
 
 
 def is_auto_commit_enabled(repo: Path | str, folder: Path | str) -> bool:

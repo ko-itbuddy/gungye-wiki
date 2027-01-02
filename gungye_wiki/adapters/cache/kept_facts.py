@@ -9,9 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import stat
-import tempfile
 import time
 from collections.abc import Collection
 from pathlib import Path
@@ -19,6 +17,7 @@ from pathlib import Path
 from gungye_wiki.adapters.cache._paths import kept_name
 from gungye_wiki.adapters.program import files_id
 from gungye_wiki.adapters.system.owner import belongs_to_me
+from gungye_wiki.adapters.system.replace_file import replace_file
 from gungye_wiki.domain.redaction import find_values
 from gungye_wiki.domain.telling import Facts
 
@@ -64,20 +63,16 @@ class KeptFacts:
         """Replace the entry of this KB. A failure only means that the next answer reads the KB again."""
         if find_values("\n".join(facts.phrases.values())):
             return  # a value that no file may hold; leaving it out would compare less than the KB itself does
-        fresh = ""
         try:
             self.folder.parent.mkdir(parents=True, exist_ok=True)
             self.folder.mkdir(mode=0o700, exist_ok=True)
             if not _only_mine(self.folder, stat.S_IFDIR):  # not repaired: something may already have been planted
                 return
             body = json.dumps({"phrases": facts.phrases, "commits": facts.commits}, ensure_ascii=False).encode("utf-8")
-            handle, fresh = tempfile.mkstemp(prefix="new-", dir=self.folder)  # readable by the user alone
-            with os.fdopen(handle, "wb") as out:
-                out.write(f"{self._key(content)} {hashlib.sha256(body).hexdigest()}\n".encode("ascii") + body)
-            os.replace(fresh, self._place(kb_dir))
+            held = f"{self._key(content)} {hashlib.sha256(body).hexdigest()}\n".encode("ascii") + body
+            replace_file(self._place(kb_dir), held, mode=0o600, follow_link=False, prefix="new-")
         except (OSError, ValueError):
-            if fresh:
-                Path(fresh).unlink(missing_ok=True)
+            pass
 
     def forget(self, kb_dir: Path) -> bool:
         """Deletes the entry of this KB, for text that must be nowhere. False: it could not be deleted."""
