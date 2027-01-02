@@ -521,7 +521,7 @@ class TestSettingsThatCameWithGit(Case):
             f"file:{os.path.relpath(file, self.user)}", self.beside(self.lay_out(self.tmp / "other")),
             f"file:{self.user / '.git' / 'config'}", f"file:{self.prefix / 'etc' / 'gitconfig'}",
         ):
-            with self.subTest(origin):
+            with self.subTest(repr(origin)):  # a name that is not UTF-8 cannot travel between test processes
                 self.assertIn("credential.helper", self.said(origin))
 
     def test_a_git_that_does_not_say_where_it_lies(self) -> None:
