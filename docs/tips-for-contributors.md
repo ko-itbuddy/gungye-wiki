@@ -99,6 +99,16 @@ uv run python -m unittest discover -s tests -p test_no_clock.py
 uv run --isolated --python 3.14 python -m unittest discover -s tests -p test_<이름>.py
 ```
 
+### 어떤 테스트를 골랐고 무엇을 안 돌렸는지 확인합니다
+
+- 할 일: `tests/ready_for_pr.py`의 출력을 읽습니다. 이름으로 고른 테스트와, 저장해 둔 pytest-testmon 데이터에서 바꾼 Python 코드까지 실행이 닿은 테스트를 함께 돌립니다. 내 컴퓨터에서 데이터를 만들려면 커밋하지 않은 변경이 없는 상태에서 아래 명령을 돌립니다.
+- 이유: 이름으로만 찾으면 다른 모듈을 거쳐 함수를 부르는 테스트가 빠집니다. 데이터가 없거나 너무 오래되면 출력이 알려 주고 이름 규칙만으로 고릅니다. 환경변수를 비운 자식 프로세스, `python -S`, 불러올 때 읽는 값은 testmon이 보지 못합니다.
+- 확인: `NOT run here`에 적힌 파일은 통과한 것이 아닙니다. CI가 돌립니다.
+
+```bash
+uv run --extra map --extra ddl python tests/reached.py record
+```
+
 ## 파일을 더하거나 함수를 바꿀 때
 
 ### 파일을 더했으면 소스 전체를 훑는 테스트를 돌립니다

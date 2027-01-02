@@ -11,7 +11,10 @@ Which version? The one whose branch yours was made from; git remembers it, and t
 know, it stops and asks for `--base release/X.Y.Z`. The milestone of the issue names it: v0.4.0 is release/0.4.0.
 
 The tests run in a copy of your commit, on macOS, Linux and Windows alike. When they would take much longer than a
-minute, the rest is named and left to the pull request, where every test runs.
+minute, the rest is named and left to the pull request; what was not run has not passed.
+
+Which tests? Those that name what changed, and those that pytest-testmon saw run the changed code, when data of the base
+is here (`tests/reached.py record` makes it).
 
 `--no-tests` leaves the tests out. `--base-commit REF` compares with a commit that is here already, without the network.
 In CI the job `ready` runs the same with `--no-tests`, because every test runs beside it.
@@ -40,6 +43,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
+import reached  # noqa: E402
 import verify  # noqa: E402
 from gungye_wiki.adapters.projection.plugin_proj import REPO_URL  # noqa: E402
 
@@ -52,7 +56,7 @@ WHOLE_SOURCE = ("test_every_output_is_masked", "test_fewer_regular_expressions",
 MAINTAINERS = ("CHANGELOG.md", "gungye_wiki/__init__.py")  # the sentence for the first goes into the text of the pull request
 # What starts by itself, or before anybody has read it, when a reviewer opens the branch with an AI program, runs a test or lets CI run.
 STARTS = re.compile(r"\.github/.*|(?:.*/)?hooks/.*|(?:.*/)?hooks\.json|(?:.*/)?\.?mcp\.json|\.[a-z]+/(?:settings(?:\.local)?\.json|config\.toml)|\.[a-z]+-plugin/.*|gemini-extension\.json"
-                    r"|(?:.*/)?(?:pyproject\.toml|uv\.(?:lock|toml)|\.python-version|sitecustomize\.py)|lsp-servers\.toml|tests/(?:__init__|ready_for_pr|verify)\.py")
+                    r"|(?:.*/)?(?:pyproject\.toml|uv\.(?:lock|toml)|\.python-version|sitecustomize\.py)|lsp-servers\.toml|tests/(?:__init__|ready_for_pr|verify|reached|reached_children)\.py")
 ELSEWHERE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")  # a hook of git sets them; the rest is how the user reaches the network
 PARSERS = ("tree_sitter", "tree_sitter_html", "yaml", "sqlglot")  # of the extras map and ddl; without them tests fail that have nothing to do with the change
 HISTORY = re.compile(r"(?<![\w&])#\d{1,5}(?![0-9A-Za-z])|\bGH-\d+|(?:\b(?:issues?|PR)|이슈)[ /#]*\d+|\bpull/\d+|(?<![\w.])v?\d+\.\d+\.\d+(?!\.?\d)", re.I)  # the number of an issue or of a version; an address such as 127.0.0.1 and a color of six digits are neither
@@ -80,6 +84,7 @@ class Look:
     def __init__(self, commit: str, base: str, base_commit: str, branch: str, open_already: bool = False) -> None:
         self.commit, self.base, self.base_commit, self.branch, self.open_already = commit, base, base_commit, branch, open_already
         self.lines: list[tuple[str, str, str]] = []
+        self.not_run = 0  # test files that belong to the change and were left to the pull request
         self.start = git("merge-base", base_commit, commit, may_fail=True).strip()
         if not self.start and git("rev-parse", "--is-shallow-repository").strip() == "true":
             raise CannotLook(f"this clone holds only a part of the history. Run: git fetch --unshallow {REPO_URL}.git {base}")
@@ -218,13 +223,21 @@ class Look:
         (place / "gitconfig").touch()
 
     def tests(self, place: Path) -> None:
+        picks, said = reached.pick(self.folder, reached.folder(ROOT), self.base_commit, root=ROOT, env=self.env())
+        self.say("note", said)
         run, left = tests_between(self.base_commit, self.commit, self.folder / "tests")
+        only: dict[str, set[str]] = {}
+        if picks is not None:
+            named = {*run, *left}  # by today's rule; a file beside these runs its picked tests only
+            only = {name: chosen for name, chosen in picks.items() if name not in named and chosen}
+            run, left = tests_between(self.base_commit, self.commit, self.folder / "tests", picks)
+        left += [name for name in WHOLE_SOURCE if name not in run and name not in left and (self.folder / "tests" / f"{name}.py").is_file()]
         logs, processes, begun = place / "logs", verify.Processes(), time.monotonic()
         logs.mkdir()
 
         def one(name: str) -> tuple[str, int, Path]:
             log = logs / f"{name}.log"
-            return name, processes.run(verify.command_for(sys.executable, f"{name}.py", []), self.folder, self.env(), log), log
+            return name, processes.run(verify.command_for(sys.executable, f"{name}.py", sorted(only.get(name, ()))), self.folder, self.env(), log), log
 
         with ThreadPoolExecutor(min(3, os.cpu_count() or 1)) as pool:
             try:
@@ -241,7 +254,8 @@ class Look:
         good = sum(not code for _, code, _ in done)
         self.say("ok" if good == len(done) else "note", f"{good} of {len(done)} test files pass that belong to your change ({time.monotonic() - begun:.0f} s): {', '.join(run)}")
         if left:
-            self.say("note", f"{len(left)} more test files name what you changed and run in the pull request only: {', '.join(left[:8])}" + (", ..." if len(left) > 8 else ""))
+            self.not_run = len(left)
+            self.say("note", f"{len(left)} more test files belong to your change and were NOT run here, so they have not passed; the pull request runs them: {', '.join(left)}")
         if any(name.startswith(("gungye_wiki/", "scripts/")) for name in self.changed) and not any(name.startswith("tests/test_") for name in self.changed):
             self.say("note", "the code changed and no test did; a reviewer asks for one, unless only a comment or a text changed", "add a test that fails without your change: tests/test_<what it is about>.py")
 
@@ -442,10 +456,11 @@ def stand_ins(source: str) -> set[str]:
     return found
 
 
-def tests_for(changed: list[str], tests: Path, added: Iterable[str] = (), altered: Iterable[str] = ()) -> tuple[list[str], list[str]]:
+def tests_for(changed: list[str], tests: Path, added: Iterable[str] = (), altered: Iterable[str] = (), picks: dict[str, set[str]] | None = None) -> tuple[list[str], list[str]]:
     """(those to run now, those left to the pull request): changed tests, the ones that read the whole source, those that walk
     over the folder of an `added` file or put something in the place of an `altered` function, then the ones
-    that name a changed file, the most special first. Seconds were measured on Windows, the slowest system."""
+    that name a changed file, the most special first. Seconds were measured on Windows, the slowest system.
+    `picks` adds what `reached.pick` says; they come before a file that only names a folder or one changed file."""
     files = {path.stem: path.read_text(encoding="utf-8") for path in sorted(tests.glob("test_*.py"))}
     points = dict.fromkeys(files, 0)
     for name in changed:
@@ -469,6 +484,12 @@ def tests_for(changed: list[str], tests: Path, added: Iterable[str] = (), altere
         if altered and altered & stand_ins(text) or added and any(lists(walk, name) for walk in walks(text) for name in added):
             points[test] += 500
     seconds = verify.weights(tests, [f"{name}.py" for name in files])
+    for test, chosen in (picks or {}).items():
+        if test not in files:
+            continue
+        if chosen and not points[test]:  # only the picked tests of it run, which takes their share of its time
+            seconds[f"{test}.py"] *= len(chosen) / max(len(chosen), files[test].count("def test_"))
+        points[test] += 300
     run, left, total = [], [], 0.0
     for test in sorted((name for name in files if points[name]), key=lambda name: (-points[name], seconds[f"{name}.py"], name)):
         took = seconds[f"{test}.py"]
@@ -480,7 +501,7 @@ def tests_for(changed: list[str], tests: Path, added: Iterable[str] = (), altere
     return run, left
 
 
-def tests_between(base: str, commit: str, tests: Path) -> tuple[list[str], list[str]]:
+def tests_between(base: str, commit: str, tests: Path, picks: dict[str, set[str]] | None = None) -> tuple[list[str], list[str]]:
     """What `tests_for` says of all that `commit` changed since it left `base`."""
     def names(*options: str) -> list[str]:
         return [name for name in git("diff", "--name-only", "--no-renames", *options, "-z", f"{base}...{commit}").split("\0") if name]
@@ -488,7 +509,7 @@ def tests_between(base: str, commit: str, tests: Path) -> tuple[list[str], list[
     changed, start = names(), git("merge-base", base, commit).strip()
     others = {function for name in changed if name.endswith(".py") and not name.startswith("tests/")
               for function in altered(git("show", f"{start}:{name}", may_fail=True), git("show", f"{commit}:{name}", may_fail=True))}
-    return tests_for(changed, tests, names("--diff-filter=A"), others)
+    return tests_for(changed, tests, names("--diff-filter=A"), others, picks)
 
 
 def _repo_urls() -> tuple[str, ...]:
@@ -589,7 +610,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     missing = sum(how == "missing" for how, _, _ in look.lines)
     text = "\n".join(f"{SAID[how]} {what}" + (f"\n        -> {repair}" if repair else "") for how, what, repair in look.lines)
-    text += f"\n\n{f'READY for a pull request to {base}' if not missing else f'NOT READY: {missing} thing(s) are missing'}"
+    rest = f"; {look.not_run} test file(s) of the change were not run here" if look.not_run else ""
+    text += f"\n\n{f'READY for a pull request to {base}{rest}' if not missing else f'NOT READY: {missing} thing(s) are missing'}"
     print(text)
     if page := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(page, "a", encoding="utf-8") as file:

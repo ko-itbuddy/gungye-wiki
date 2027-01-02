@@ -319,6 +319,22 @@ def files_since(commit: str, head: str = "HEAD", *, direct_only: bool = False) -
     return sorted(p.name for p in (ROOT / "tests").glob("test_*.py"))
 
 
+def _join_picks(names: dict[str, list[str]], seconds: dict[str, float], picks: dict[str, list[str]], env: dict[str, str]) -> None:
+    """Adds to the plan what `tests/reached.py` picked beside the files there already; none named means the whole file."""
+    more = [f"{stem}.py" for stem in sorted(picks) if f"{stem}.py" not in names and (ROOT / "tests" / f"{stem}.py").is_file()]
+    if not more:
+        return
+    listed = json.loads(_ask([sys.executable, "-c", _LIST, *more], ROOT, env).splitlines()[-1])
+    whole = weights(ROOT / "tests", more)
+    for file in more:
+        chosen = set(picks[file[:-3]])
+        names[file] = [test for test in listed[file] if not chosen or test in chosen]
+        seconds[file] = whole[file] * len(names[file]) / max(1, len(listed[file]))
+        if not names[file]:  # the picked tests are gone
+            del names[file], seconds[file]
+    print(f"testmon adds {sum(file in names for file in more)} test file(s) to the ones named by today's rule")
+
+
 def perf_files(folder: Path, areas: list[str] | None) -> set[str]:
     return {f"{n}.py" for n in load_test_files_for_areas(areas or []) if (folder / f"{n}.py").is_file()}
 
@@ -327,7 +343,7 @@ def job_env(env: dict[str, str], file: str, selected: set[str]) -> dict[str, str
     return env | {"GUNGYE_WIKI_LOAD_TESTS": "1"} if file in selected else env
 
 
-def run_part(part: str, jobs: int, logs: Path, since: str = "", *, load: bool = False, direct_only: bool = False, perf_areas: list[str] | None = None) -> int:
+def run_part(part: str, jobs: int, logs: Path, since: str = "", *, load: bool = False, direct_only: bool = False, perf_areas: list[str] | None = None, picks: dict[str, list[str]] | None = None) -> int:
     """The tests of one part in this checkout, with the settings of this computer."""
     numbers = re.fullmatch(r"(\d+)/(\d+)", part)
     index, total = (int(numbers[1]), int(numbers[2])) if numbers else (0, 0)
@@ -340,9 +356,14 @@ def run_part(part: str, jobs: int, logs: Path, since: str = "", *, load: bool = 
         env.pop("GUNGYE_WIKI_LOAD_TESTS", None)
         files = sorted(set(files) | perf_load_files)
     names = json.loads(_ask([sys.executable, "-c", _LIST, *files], ROOT, env).splitlines()[-1])
-    parts = deal(plan(names, weights(ROOT / "tests", files), split=total > 1), total)
+    seconds = weights(ROOT / "tests", files)
+    if picks:
+        _join_picks(names, seconds, picks, env)
+    parts = deal(plan(names, seconds, split=total > 1), total)
     mark = hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:12]  # the same in all parts, or they were not cut from one plan
-    known, mine = sum(len(tests) for tests in names.values()), parts[index - 1]
+    # A file of which only some tests run names them, also when it is not split.
+    only = {file for file in names if picks and picks.get(file[:-3]) and file not in files}
+    known, mine = sum(len(tests) for tests in names.values()), [(file, chosen or (names[file] if file in only else [])) for file, chosen in parts[index - 1]]
     print(f"part {part}: {len(mine)} jobs, {jobs} at a time on {os.cpu_count()} cores, temporary files in {tempfile.gettempdir()}", flush=True)
 
     def run(number: int, file: str, chosen: list[str]) -> tuple[int, int, float]:
@@ -687,6 +708,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--record", type=Path, metavar="DIR", help="write down there that the whole run passed; a folder outside the repository")
     parser.add_argument("--part", metavar="N/TOTAL", help="run this part of all tests in the checkout as it is; for ci.yml")
     parser.add_argument("--since", metavar="COMMIT", help="with --part: only the tests that belong to what changed since then")
+    parser.add_argument("--picks", metavar="FILE", help="with --since: tests that the changed code reaches, written by tests/reached.py pick")
     parser.add_argument("--read-times", nargs="+", type=Path, metavar="LOG", help=f"write tests/{SECONDS} anew from the logs of a run on Windows")
     parser.add_argument("--perf", nargs="+", metavar="AREA", help="include full load data for these areas only")
     args = parser.parse_args(argv)
@@ -726,7 +748,8 @@ def main(argv: list[str] | None = None) -> int:
             if args.read_times:
                 return read_times(args.read_times, ROOT / "tests" / SECONDS)
             with tempfile.TemporaryDirectory(prefix="gungye-wiki-part-", ignore_cleanup_errors=True) as logs:
-                return run_part(args.part, max(1, args.jobs or (os.cpu_count() or 2) - 1), Path(logs), args.since or "", load=args.load, perf_areas=perf_areas)
+                return run_part(args.part, max(1, args.jobs or (os.cpu_count() or 2) - 1), Path(logs), args.since or "", load=args.load, perf_areas=perf_areas,
+                                picks=json.loads(Path(args.picks).read_text(encoding="utf-8")) if args.picks else None)
         except CannotRun as why:
             print(f"FAILED could not run: {why}", file=sys.stderr)
             return 2

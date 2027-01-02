@@ -10,6 +10,9 @@ inputs:
   since:
     description: With part, only the tests that belong to what changed since this commit
     default: ""
+  picks:
+    description: With since, the file of tests/reached.py pick, whose tests join the part
+    default: ""
   checks:
     description: "'true' runs pack lint, the example KBs, projections and the audit"
     default: "false"
@@ -38,7 +41,8 @@ runs:
       env:
         PART: ${{ inputs.part }}
         SINCE: ${{ inputs.since }}
-      run: uv run --extra map --extra ddl --group dev python tests/verify.py --part "$PART" --since "$SINCE"
+        PICKS: ${{ inputs.picks }}
+      run: uv run --extra map --extra ddl --group dev python tests/verify.py --part "$PART" --since "$SINCE" --picks "$PICKS"
     - name: Lint domain packs
       if: inputs.checks == 'true'
       shell: bash
