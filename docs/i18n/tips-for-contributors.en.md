@@ -99,6 +99,16 @@ uv run python -m unittest discover -s tests -p test_no_clock.py
 uv run --isolated --python 3.14 python -m unittest discover -s tests -p test_<name>.py
 ```
 
+### Know which tests were chosen, and which were not run
+
+- Do: Read the output of `tests/ready_for_pr.py`. It runs the tests chosen by name and the tests that stored pytest-testmon data saw reach your changed Python. To make that data on your own machine, run the command below in a clean checkout. To use the data, add `--with-requirements tests/reached-requirements.txt` to the `ready_for_pr.py` command too.
+- Why: A name search misses a test that reaches a function through another module. Data that is missing or too old is named in the output, and the name rule alone then chooses. testmon does not see a child process with a clean environment or `python -S`, or values read at import time.
+- Check: A file listed as `NOT run here` has not passed. CI runs it.
+
+```bash
+uv run --extra map --extra ddl --with-requirements tests/reached-requirements.txt python tests/reached.py record
+```
+
 ## When you add a file or change a function
 
 ### After adding a file, run the tests that walk over the whole source

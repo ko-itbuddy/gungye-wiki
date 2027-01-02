@@ -17,6 +17,16 @@
 - When a function that many call starts to call another method of a port, search `tests/` for stand-ins of that port (`SimpleNamespace`, `Mock`) and give them the method. <!-- lesson:d871a0 -->
 - `pytest-testmon` does not see code that runs only in a child process, so such a change selects no test. Choose tests that start a process by another rule. <!-- lesson:1310cc -->
 
+## How the tests are chosen
+
+`tests/ready_for_pr.py` and the PR checks run the union of two choices: the name rule (`tests_for`, every changed file) and the tests that testmon saw reach the changed Python. The second only adds.
+
+- The data is made by CI on each push to `release/**` (`.github/workflows/test-data.yml`), which PR checks only read. On a machine of your own, make it with `uv run --extra map --extra ddl --with-requirements tests/reached-requirements.txt python tests/reached.py record` in a clean checkout. It is never committed. For `ready_for_pr.py` to use it, add the same `--with-requirements tests/reached-requirements.txt`. The packages stay out of `uv.lock`, which ships in the release.
+- The data is used when its commit is an ancestor of the base, at most 100 commits behind, with the same Python minor version, testmon version and `uv.lock`. Otherwise the output says why and the name rule alone chooses.
+- A test file with `setUpClass` or `setUpModule` runs whole, and so does a file with more than half of its tests, or more than 150, picked.
+- testmon does not see a child process that gets a clean environment or `python -S`, or code run from a copy of the repository in another folder. Values read at import time and files that are not Python are left to the name rule. Before a release the whole suite still runs.
+- Locally, what is above the time limit is listed as not run. It has not passed; CI runs it.
+
 ## Maintainers
 
 - 단위 테스트와 테스트용 환경 설치는 프로젝트의 Linux·Windows 컴퓨터 또는 GitHub CI에서 실행한다. GitHub의 Windows 러너에서 전체 테스트를 돌리는 것은 프로젝트의 Windows 컴퓨터가 꺼져 있을 때만 허용한다. Mac에서는 릴리스 직전 macOS 확인을 제외하면 정적 검사만 실행한다. 기존에 설치된 환경으로 모듈을 불러오거나, 작업 트리에 가상 환경을 만들지 않는 `uv run --no-project`에 고정한 의존성을 넘긴다. <!-- lesson:10e874 --><!-- lesson:12b556 --><!-- lesson:c0214b --><!-- lesson:d0b211 --><!-- lesson:e4781f -->

@@ -1,0 +1,43 @@
+# What each test runs, for the choice of tests of a pull request (tests/reached.py). Only a push to a release branch writes
+# the cache: work reaches such a branch by a merged pull request. A cache that a pull request writes, from a fork or not, is
+# seen by that pull request alone.
+name: test data
+
+on:
+  push:
+    branches: ["release/**"]
+
+permissions:
+  contents: read
+
+# The run of an older commit goes on: its data is what the next one starts from.
+concurrency:
+  group: test-data-${{ github.ref }}
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  record:
+    name: record (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.11"
+      - name: Give the checkout a branch main
+        run: git show-ref --verify --quiet refs/heads/main || git branch main HEAD
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/reached
+          key: reached-${{ github.sha }}
+          restore-keys: reached-
+      - run: uv run --extra map --extra ddl --group dev --with-requirements tests/reached-requirements.txt python tests/reached.py record
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/reached
+          key: reached-${{ github.sha }}
