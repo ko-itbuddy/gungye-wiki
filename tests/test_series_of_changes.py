@@ -1,5 +1,5 @@
-"""Series of changes by chance, over the living database and over one that is made anew from the files:
-after each the same bytes, or the same refusal, and the rows that the files say.
+"""The contract of the rows over the living database, and series of changes by chance over it and over one that is made anew
+from the files: after each the same bytes, or the same refusal, and the rows that the files say.
 The seeds are fixed. All names are invented."""
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
 
 import tests  # noqa: E402, F401 - settings of its own
 from gungye_wiki.adapters.clock import FixedClock  # noqa: E402
+from gungye_wiki.domain.model import Rows  # noqa: E402
 from gungye_wiki.ports.rows import Why  # noqa: E402
 from tests.living_codec import LivingCodec, WikiCodec, said_by_files, without_texts  # noqa: E402
 from tests.rows_contract import A, B, CLOCK, D, chunk, concept, edge, evidence, node, review  # noqa: E402
@@ -86,6 +87,9 @@ class SeriesOfChangesTest(TestRowsInMemory):
     def codec(self) -> Any:
         return LivingCodec()
 
+    def as_files_say(self, rows: Rows) -> Rows:
+        return without_texts(rows)
+
     def result(self, codec: Any, folder: str, steps: list[tuple[Any, ...]]) -> str:
         why: dict[str, Any] = {}
         try:
@@ -118,11 +122,6 @@ class SeriesOfChangesTest(TestRowsInMemory):
 
     def test_series_8(self) -> None:
         self.series(8)
-
-
-def load_tests(loader: unittest.TestLoader, *_: Any) -> unittest.TestSuite:
-    """The contract itself runs elsewhere."""
-    return unittest.TestSuite(SeriesOfChangesTest(f"test_series_{seed}") for seed in (1, 4, 5, 8))
 
 
 if __name__ == "__main__":
